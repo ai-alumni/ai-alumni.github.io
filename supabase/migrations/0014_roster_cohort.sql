@@ -3,6 +3,7 @@
 -- - 가입 화면에서 기수를 잘못 골라도, 명단에 같은 이름이 있으면 명단과 연결해야 승인돼요.
 --   연결하면 이름, 기수, 석사·박사가 명단대로 정해지고 본인은 바꿀 수 없어요.
 -- - 가입할 때 고른 기수가 명단과 다르면 본인에게 한 번 더 확인해요. 명단의 기수가 몇 기인지는 알리지 않아요.
+-- - 그래도 다른 기수로 승인을 요청하면 관리자 알림에 "명단과 기수가 다름"이라고 적어요.
 -- - 이름만 같은 다른 분이면 관리자가 "다른 분"이라고 확인한 경우에만 연결 없이 승인돼요.
 -- - 명단 없이 만든 초대 코드도 명단에 같은 이름이 있으면 바로 승인하지 않고 관리자 확인으로 넘겨요.
 --   (자동으로 연결하면 이름만 같은 사람이 남의 정리본을 볼 수 있어서 사람이 확인해요)
@@ -17,6 +18,16 @@ language sql stable security definer set search_path = public as $$
    where r.claimed_by is null and replace(r.name, ' ', '') = replace(p_name, ' ', '');
 $$;
 revoke execute on function public._roster_same_name(text) from public, anon, authenticated;
+
+-- 명단에 같은 이름이 있는데 기수가 모두 다른지 (두 번째 과정의 기수도 맞는 것으로 봐요)
+create or replace function public._roster_cohort_differs(p_name text, p_cohort smallint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select cardinality(public._roster_same_name(p_name)) > 0 and not exists (
+    select 1 from public.roster r
+     where r.claimed_by is null and replace(r.name, ' ', '') = replace(p_name, ' ', '')
+       and (r.cohort = p_cohort or exists (select 1 from public.enrollments e where e.roster_id = r.id and e.cohort = p_cohort)));
+$$;
+revoke execute on function public._roster_cohort_differs(text, smallint) from public, anon, authenticated;
 
 drop function if exists public.admin_set_status(uuid, public.member_status, bigint);
 create or replace function public.admin_set_status(
@@ -102,12 +113,7 @@ declare
   uid uuid := auth.uid();
 begin
   if not exists (select 1 from public.members where id = uid and status in ('pending', 'rejected')) then return false; end if;
-  if cardinality(public._roster_same_name(p_name)) = 0 then return false; end if;
-  if exists (select 1 from public.roster r
-              where r.claimed_by is null and replace(r.name, ' ', '') = replace(p_name, ' ', '')
-                and (r.cohort = p_cohort or exists (select 1 from public.enrollments e where e.roster_id = r.id and e.cohort = p_cohort))) then
-    return false;
-  end if;
+  if not public._roster_cohort_differs(p_name, p_cohort) then return false; end if;
   if (select count(*) from public.admin_logs
        where actor_id = uid and action = 'cohort_differs' and created_at > now() - interval '1 day') >= 5 then return false; end if;
   insert into public.admin_logs (actor_id, action, target) values (uid, 'cohort_differs', null);
@@ -115,3 +121,33 @@ begin
 end $$;
 revoke execute on function public.signup_cohort_differs(text, smallint) from public, anon;
 grant execute on function public.signup_cohort_differs(text, smallint) to authenticated;
+
+-- 승인 요청 알림: 명단과 기수가 다르면 제목과 내용에 적어요. (나머지는 0004 와 같아요)
+create or replace function public.notify_member() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  same smallint[];
+begin
+  if new.status is distinct from old.status and auth.uid() is distinct from new.id then
+    if new.status = 'approved' and old.status in ('pending', 'rejected') then
+      perform public.enqueue_notification('account', 'member', '가입이 승인됐어요',
+        '이제 동문 명부, 게시판, 일정을 볼 수 있어요.', '#/', new.id);
+    elsif new.status = 'rejected' and old.status = 'pending' then
+      perform public.enqueue_notification('account', 'member', '가입 요청이 승인되지 않았어요',
+        '궁금한 점은 운영진에게 문의해 주세요.', '#/', new.id);
+    end if;
+  end if;
+  if new.status = 'pending' and nullif(trim(new.request_note), '') is not null
+     and new.request_note is distinct from old.request_note then
+    -- 명단에 같은 이름이 있는데 기수가 모두 다르면 관리자가 알아채게 제목을 바꿔요.
+    same := public._roster_same_name(new.name);
+    if cardinality(same) > 0 and public._roster_cohort_differs(new.name, new.cohort) then
+      perform public.enqueue_notification('admin_signup', 'admins', '새 가입 신청: 명단과 기수가 다름',
+        new.name || ' · 신청 ' || coalesce(new.cohort || '기', '기수 없음') || ', 명단 ' || array_to_string(same, '기, ') || '기', '#/admin', null, new.id);
+    else
+      perform public.enqueue_notification('admin_signup', 'admins', '새 가입 신청',
+        coalesce(nullif(new.name, ''), '이름 없음') || coalesce(' · ' || new.cohort || '기', ''), '#/admin', null, new.id);
+    end if;
+  end if;
+  return new;
+end $$;

@@ -3,6 +3,14 @@ reset role;
 select pg_temp.as_user(null);
 \i ../migrations/0014_roster_cohort.sql
 \i ../migrations/0014_roster_cohort.sql
+-- 앞 시험이 알림 함수를 흉내로 바꿔 두어서, 제목과 내용을 남기는 흉내로 다시 바꿔요.
+create table public.test_bodies (title text, body text);
+create or replace function public.enqueue_notification(
+  p_kind text, p_audience text, p_title text, p_body text, p_url text, p_target uuid default null, p_actor uuid default auth.uid()
+) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_kind = 'admin_signup' and p_audience = 'admins' then insert into public.test_bodies values (p_title, p_body); end if;
+end $$;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c1', 'c1@ex.com'), ('00000000-0000-0000-0000-0000000000c2', 'c2@ex.com'),
   ('00000000-0000-0000-0000-0000000000c3', 'c3@ex.com'), ('00000000-0000-0000-0000-0000000000c4', 'c4@ex.com');
@@ -34,10 +42,21 @@ select public.redeem_invite('BBBB-3333');
 select pg_temp.check((select status from public.members where id = auth.uid()) = 'approved', '명단에 없는 이름은 초대 코드로 바로 승인');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+reset role;
+select pg_temp.check((select title || '/' || body from public.test_bodies where body like '기수 틀림%') = '새 가입 신청: 명단과 기수가 다름/기수 틀림 · 신청 3기, 명단 4기', '관리자 알림에 기수가 다름을 적음');
+set role authenticated;
 select pg_temp.expect_error($$select public.admin_set_status('00000000-0000-0000-0000-0000000000c1', 'approved')$$, '명단에 있는 분을 연결 없이 승인');
 select public.admin_set_status('00000000-0000-0000-0000-0000000000c1', 'approved', (select id from rc where name = '기수틀림'));
 select pg_temp.check((select cohort from public.members where id = '00000000-0000-0000-0000-0000000000c1') = 4, '연결하면 명단의 기수');
 select pg_temp.check((select array_agg(cohort) from public.enrollments where member_id = '00000000-0000-0000-0000-0000000000c1') = '{4}', '잘못 고른 기수의 과정은 사라짐');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+select public.submit_signup('이름같음', 5::smallint, true);
+select public.request_manual_approval('기수가 맞는 신청');
+reset role;
+select pg_temp.check((select title from public.test_bodies where body like '이름같음%') = '새 가입 신청', '기수가 맞으면 알림은 그대로');
+set role authenticated;
+select public.submit_signup('이름같음', 2::smallint, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.admin_set_status('00000000-0000-0000-0000-0000000000c2', 'approved', null, true);
 select pg_temp.check((select cohort from public.members where id = '00000000-0000-0000-0000-0000000000c2') = 2, '다른 분으로 확인하면 신청한 기수');
 
