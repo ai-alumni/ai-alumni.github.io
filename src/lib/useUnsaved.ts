@@ -18,7 +18,9 @@ window.addEventListener('popstate', (e) => {
   e.stopImmediatePropagation()
   // 새 기록이 생겼으면(알림, 주소) 하나 뒤로 가고, 뒤로·앞으로 간 것이면 방향을 알 수 없어서 쓰던 화면을 다시 얹어요. 주소가 다 바뀐 다음에 해요.
   setTimeout(() => {
-    if (window.history.length > page.length) window.history.back()
+    const added = window.history.length > page.length
+    page.length = window.history.length   // 막은 기록은 그대로 남아서, 다음에 또 새 기록으로 세지 않게 해요
+    if (added) window.history.back()
     else window.history.pushState(page.state, '', page.url)
   })
 })
