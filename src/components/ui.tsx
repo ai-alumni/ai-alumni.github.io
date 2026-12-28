@@ -124,6 +124,23 @@ export function PageTitle({ children, sub, action }: { children: ReactNode; sub?
   )
 }
 
+/** 편집 화면의 제목 줄. 저장 버튼이 머리글 바로 아래에 붙어 따라와요.
+ * 아이폰에서 자판을 닫은 뒤 화면 아래 끝에 닿지 않을 때가 있어서, 아래 버튼과 별도로 위에도 둬요. */
+export function EditorBar({ title, sub, action, children }: { title: ReactNode; sub?: ReactNode; action: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="sticky top-[66px] md:top-[74px] z-20 bg-cream py-2 mb-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="m-0 font-display font-bold text-[23px] md:text-[30px] leading-tight">{title}</h1>
+          {sub && <p className="m-0 mt-1 text-[15px] text-muted truncate">{sub}</p>}
+        </div>
+        <div className="shrink-0">{action}</div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-[16px] border border-dashed border-line-strong p-8 text-center text-muted">{children}</div>
 }

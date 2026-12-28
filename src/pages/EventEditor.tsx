@@ -4,7 +4,7 @@ import { events, groups, members } from '../lib/api'
 import { useMe } from '../lib/session'
 import { fromLocalInput, toLocalInput } from '../lib/format'
 import { RichEditor } from '../components/RichEditor'
-import { Button, Card, ErrorText, Field, Input, PageTitle, Select, useAsync } from '../components/ui'
+import { Button, Card, EditorBar, ErrorText, Field, Input, Select, useAsync } from '../components/ui'
 
 export function EventEditor() {
   const me = useMe()
@@ -52,9 +52,13 @@ export function EventEditor() {
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
+  const save = (className = '') => <Button className={className} disabled={busy || !title.trim() || !start} onClick={submit}>저장</Button>
+
   return (
     <div className="max-w-2xl mx-auto">
-      <PageTitle sub={groupName ? `${groupName} 소모임 일정` : undefined}>{editId ? '일정 수정' : '일정 등록'}</PageTitle>
+      <EditorBar title={editId ? '일정 수정' : '일정 등록'} sub={groupName ? `${groupName} 소모임 일정` : undefined} action={save()}>
+        <ErrorText error={error} />
+      </EditorBar>
       <Card className="flex flex-col gap-4">
         <Field label="제목"><Input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <div className="grid md:grid-cols-2 gap-4">
@@ -74,10 +78,9 @@ export function EventEditor() {
           </Field>
         )}
         <RichEditor label="설명" value={description} onChange={setDescription} />
-        <ErrorText error={error} />
         <div className="flex gap-2">
           <Button variant="ghost" onClick={() => nav(-1)}>취소</Button>
-          <Button className="flex-1" disabled={busy || !title.trim() || !start} onClick={submit}>저장</Button>
+          {save('flex-1')}
         </div>
       </Card>
     </div>

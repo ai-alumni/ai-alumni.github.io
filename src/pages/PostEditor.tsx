@@ -6,7 +6,7 @@ import { useMe } from '../lib/session'
 import { BOARD_LABEL, type Board, type Post } from '../lib/types'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { RichEditor } from '../components/RichEditor'
-import { Button, Card, ErrorText, Field, Input, PageTitle, Select } from '../components/ui'
+import { Button, Card, EditorBar, ErrorText, Field, Input, Select } from '../components/ui'
 
 const MAX_PHOTOS = 10
 const MAX_BODY = 20000 // DB 제한과 같아요. 서식 표시도 글자 수에 들어가요.
@@ -95,9 +95,14 @@ export function PostEditor() {
     }
   }
 
+  const save = (className = '') => <Button className={className} disabled={busy || !title.trim() || body.length > MAX_BODY} onClick={submit}>{editId ? '저장' : '올리기'}</Button>
+
   return (
     <div className="max-w-2xl mx-auto">
-      <PageTitle>{editId ? '글 수정' : gid ? '소모임에 글쓰기' : room ? `${room}기 방에 글쓰기` : '글쓰기'}</PageTitle>
+      <EditorBar title={editId ? '글 수정' : gid ? '소모임에 글쓰기' : room ? `${room}기 방에 글쓰기` : '글쓰기'} action={save()}>
+        <ErrorText error={error} />
+        {progress && <p className="m-0 mt-2 text-sm text-muted" role="status">{progress}</p>}
+      </EditorBar>
       <Card className="flex flex-col gap-4">
         <Field label="게시판">
           <Select value={board} onChange={(e) => setBoard(e.target.value as Board)}>
@@ -128,11 +133,9 @@ export function PostEditor() {
           다른 사람의 연락처 같은 개인정보나 명예를 해치는 내용은 신고되면 가려질 수 있고, 책임은 올린 사람에게 있어요. <a href="#/terms" target="_blank" rel="noopener">이용약관</a>
         </p>
         {canPin && <label className="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-forest" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> 맨 위에 고정</label>}
-        <ErrorText error={error} />
-        {progress && <p className="text-sm text-muted" role="status">{progress}</p>}
         <div className="flex gap-2">
           <Button variant="ghost" onClick={() => nav(-1)}>취소</Button>
-          <Button className="flex-1" disabled={busy || !title.trim() || body.length > MAX_BODY} onClick={submit}>{editId ? '저장' : '올리기'}</Button>
+          {save('flex-1')}
         </div>
       </Card>
     </div>
