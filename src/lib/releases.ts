@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '1.6', date: '2026-12-28', changes: [
+    '홈의 꼭 볼 소식 숫자를 안 읽은 글 수로 바꿈, 글을 열어 보면 줄어듦(기기마다 따로 셈)',
+  ] },
   { version: '1.5', date: '2026-12-28', changes: [
     '글과 일정을 쓰거나 고칠 때 화면 위쪽에도 저장 버튼',
   ] },

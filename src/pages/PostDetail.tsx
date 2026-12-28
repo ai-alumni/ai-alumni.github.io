@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { admin, groups, members, posts, storage } from '../lib/api'
 import { useMe } from '../lib/session'
+import { markRead } from '../lib/readPosts'
 import { fmtAgo } from '../lib/format'
 import { BOARD_LABEL, type DirectoryEntry } from '../lib/types'
 import { RichText } from '../components/RichText'
@@ -35,6 +36,9 @@ export function PostDetail() {
     const ph = post.data?.post_photos ?? []
     storage.urls(ph.flatMap((p) => [p.thumb_path])).then(setPhotos).catch(() => {})
   }, [post.data])
+
+  const openedId = post.data?.id
+  useEffect(() => { if (openedId) markRead(me.id, openedId) }, [me.id, openedId])
 
   if (post.loading) return <Spinner />
   const p = post.data
