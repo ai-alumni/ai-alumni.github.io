@@ -150,6 +150,9 @@ export interface RosterEntry { id: number; name: string; cohort: number; email: 
   withdrawn_at?: string | null; removal_requested_at?: string | null }
 
 /** 가입 전 동문 미리 보기 (이름·기수·사진만) */
+/** 가입 승인을 기다리는 사람(pending_id)과 이름이 같은, 이미 가입한 계정 (0015) */
+export interface SignupDuplicate { pending_id: string; member_id: string; name: string; cohort: number | null; email: string | null; status: MemberStatus; created_at: string; roster_id: number | null; posts: number; comments: number }
+
 export interface RosterPreview { roster_id: number; name: string; cohort: number; photo_path: string | null; programs?: Program[] }
 
 export interface Invite { id: number; roster_id: number | null; note: string | null; expires_at: string; used_by: string | null; used_at: string | null; created_at: string }

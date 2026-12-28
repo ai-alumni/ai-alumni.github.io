@@ -6,7 +6,7 @@ import { AdminFaculty } from './AdminFaculty'
 import { CloseGroupModal, DeleteGroupModal } from '../components/GroupActions'
 import { fmtAgo, fmtBytes } from '../lib/format'
 import { plainText } from '../lib/richtext'
-import { COHORTS, DEGREE_LABEL, type Degree, type Enrollment, type Group, type Member, type RosterEntry } from '../lib/types'
+import { COHORTS, DEGREE_LABEL, type Degree, type Enrollment, type Group, type Member, type RosterEntry, type SignupDuplicate } from '../lib/types'
 import { Button, Card, Chip, Empty, ErrorText, Input, Modal, PageTitle, Select, Spinner, Tag, Textarea, useAsync } from '../components/ui'
 
 type Tab = 'pending' | 'roster' | 'members' | 'faculty' | 'reports' | 'groups' | 'usage' | 'logs'
@@ -55,11 +55,14 @@ export function Admin() {
   )
 }
 
+const STATUS_LABEL: Record<Member['status'], string> = { pending: '대기', approved: '승인', rejected: '거절', suspended: '정지', withdrawn: '탈퇴' }
+
 function Pending({ onChange }: { onChange: () => void }) {
-  const list = useAsync(async () => ({ members: await admin.members('pending'), roster: await admin.roster() }), [])
+  const list = useAsync(async () => ({ members: await admin.members('pending'), roster: await admin.roster(), dups: await admin.signupDuplicates() }), [])
   const [pick, setPick] = useState<Record<string, string>>({})
   const { error, busy, run } = useRun()
   if (list.loading) return <Spinner />
+  if (!list.data) return <ErrorText error={list.error} />
   const free = list.data!.roster.filter((r) => !r.claimed_by)
   const rows = list.data!.members.filter((m) => m.consent_at)
   if (!rows.length) return <Empty>승인을 기다리는 사람이 없어요.</Empty>
@@ -87,22 +90,57 @@ function Pending({ onChange }: { onChange: () => void }) {
                 if (other && !window.confirm(`명단에 같은 이름의 ${same.map((r) => `${r.cohort}기 ${r.name}`).join(', ')}님이 있어요. 이름만 같은 다른 분이 맞나요? 같은 분이면 취소하고 명단을 골라 주세요.`)) return
                 run(async () => { await admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null, other); list.reload(); onChange() })
               }
+              const dups = list.data!.dups.filter((d) => d.pending_id === m.id)
+              const twins = rows.filter((x) => x.id !== m.id && x.name.replace(/\s/g, '') === m.name.replace(/\s/g, ''))
+              const done = (fn: () => Promise<void>) => run(async () => { await fn(); list.reload(); onChange() })
+              const keepOld = () => {
+                if (window.confirm(`${m.name}님의 새 신청(${m.email ?? '이메일 없음'})을 거절할까요? 전에 가입한 이메일로 로그인하시라고 따로 알려 주세요.`)) done(() => admin.setStatus(m.id, 'rejected'))
+              }
+              const move = (d: SignupDuplicate) => {
+                const left = d.posts + d.comments ? ` 기존 계정에 글 ${d.posts}개와 댓글 ${d.comments}개가 있어요.` : ''
+                if (window.confirm(`명단 연결을 새 계정(${m.email ?? '이메일 없음'})으로 옮기고, 기존 계정(${d.email ?? '이메일 없음'})은 탈퇴 처리할까요?${left} 기존 계정의 글, 소모임, 프로필은 옮겨지지 않아요.`))
+                  done(() => admin.moveAccount(d.member_id, m.id, d.roster_id ? null : chosen ? Number(chosen) : null))
+              }
+              const differentPerson = () => {
+                if (window.confirm(`${m.name}님은 기존 회원과 이름만 같은 다른 분이 맞나요? ${chosen ? '고른 명단과 연결해서' : '명단에 연결하지 않고'} 따로 승인해요.`))
+                  done(() => admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null, true))
+              }
               return (
-                <Card key={m.id} className="flex flex-col md:flex-row md:items-center gap-3">
+                <Card key={m.id} className={`flex flex-col gap-3 ${dups.length ? '' : 'md:flex-row md:items-center'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold">{m.name} <span className="text-sm text-muted font-normal">{m.email}</span></div>
                     {m.request_note ? <p className="m-0 mt-1 text-sm text-ink-soft">메모: {m.request_note}</p> : <p className="m-0 mt-1 text-xs text-muted">본인 확인 진행 중 (메모 없음)</p>}
                     <div className="text-xs text-muted mt-1">{fmtAgo(m.created_at)} 가입</div>
                     {elsewhere.length > 0 && <p className="m-0 mt-1 text-sm text-clay-dark">{m.cohort ? `${m.cohort}기로 신청했지만, ` : ''}명단에는 같은 이름이 {elsewhere.map((r) => `${r.cohort}기`).join(', ')}에 있어요. 같은 분이면 명단을 골라 승인해 주세요. 기수가 명단대로 바뀌어요.</p>}
+                    {twins.length > 0 && <p className="m-0 mt-1 text-sm text-clay-dark">같은 이름의 신청이 또 있어요({twins.map((x) => x.email ?? '이메일 없음').join(', ')}). 같은 분이면 어느 계정을 쓰실지 여쭤보고 하나만 승인해 주세요.</p>}
                   </div>
+                  {dups.length > 0 && (
+                    <div className="rounded-[12px] bg-sand p-3 flex flex-col gap-3">
+                      <div className="font-bold text-sm">같은 이름의 회원이 이미 있어요. 같은 분인지 확인해 주세요.</div>
+                      {dups.map((d) => (
+                        <div key={d.member_id} className="flex flex-col md:flex-row md:items-center gap-2">
+                          <div className="flex-1 min-w-0 text-sm text-ink-soft">
+                            <div className="break-all">{d.name} · {d.cohort ? `${d.cohort}기` : '기수 없음'} · {d.email ?? '이메일 없음'}</div>
+                            <div className="text-xs">{STATUS_LABEL[d.status]} · {fmtAgo(d.created_at)} 가입 · {d.roster_id ? '명단 연결됨' : '명단 연결 없음'} · 글 {d.posts} · 댓글 {d.comments}</div>
+                          </div>
+                          <Button variant="outline" disabled={busy} onClick={() => move(d)}>같은 분, 새 계정으로 옮기기</Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <Select aria-label="명단 연결" className="md:w-56" value={chosen} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                     <option value="">명단에 연결하지 않음</option>
                     {candidates.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.cohort}기)</option>)}
                   </Select>
-                  <div className="flex gap-2">
+                  {dups.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="forest" disabled={busy} onClick={keepOld}>같은 분, 기존 계정 사용</Button>
+                      <Button variant="outline" disabled={busy} onClick={differentPerson}>이름만 같은 다른 분</Button>
+                    </div>
+                  ) : <div className="flex gap-2">
                     <Button variant="forest" disabled={busy} onClick={approve}>승인</Button>
                     <Button variant="outline" disabled={busy} onClick={() => run(async () => { await admin.setStatus(m.id, 'rejected'); list.reload(); onChange() })}>거절</Button>
-                  </div>
+                  </div>}
                 </Card>
               )
             })}
@@ -295,6 +333,7 @@ function Members() {
                     <select aria-label="상태" disabled={busy || m.id === me.id} value={m.status} className="rounded-full border border-line-strong bg-cream h-9 px-2"
                       onChange={(e) => run(async () => { await admin.setStatus(m.id, e.target.value as Member['status']); list.reload() })}>
                       <option value="approved">승인</option><option value="suspended">정지</option><option value="rejected">거절</option>
+                      {m.status === 'withdrawn' && <option value="withdrawn" disabled>탈퇴</option>}
                     </select>
                   </td>
                   <td className="pr-3">
@@ -456,7 +495,7 @@ function UsageView() {
 }
 
 const ACTION: Record<string, string> = {
-  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
+  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', roster_email_lookup: '가입 때 명단 이메일 확인', move_account: '새 계정으로 옮기기', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
   dismiss_report: '신고 기각', unhide_content: '숨긴 내용 다시 보이기', set_group_status: '소모임 상태 변경', close_group: '소모임 닫기', delete_group: '소모임 삭제', withdraw: '회원 탈퇴', remove_roster: '명단에서 삭제', faculty_consent_request: '교수님 동의 메일', faculty_consent_agreed: '교수님 동의', faculty_consent_declined: '교수님 거절', faculty_consent_withdrawn: '교수님 동의 철회',
 }
 

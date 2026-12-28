@@ -4,6 +4,11 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.0', date: '2026-12-28', changes: [
+    '가입할 때 명단에 등록된 이메일을 일부 가려서 먼저 보여 줌',
+    '이메일로 확인할 수 없을 때 어떻게 하면 되는지 안내함',
+    '한 분이 계정을 두 개 만들지 않도록 가입 승인 때 한 번 더 확인함',
+  ] },
   { version: '1.9', date: '2026-12-28', changes: [
     '모임 일정을 불러오는 동안 일정이 없다고 잠깐 나오던 문제 고침',
     '휴대폰에서 장소 이름이 긴 일정이 화면 옆으로 넘치던 문제 고침',

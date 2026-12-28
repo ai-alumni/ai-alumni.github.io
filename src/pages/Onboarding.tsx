@@ -28,6 +28,7 @@ export function Onboarding() {
   const [consent, setConsent] = useState<ConsentChoice>(NO_CONSENT)
   const [method, setMethod] = useState<Method>('choose')
   const [masked, setMasked] = useState<string | null>(null)
+  const [hint, setHint] = useState<string | null | undefined>(undefined)   // undefined: 아직 확인 전
   const [code, setCode] = useState('')
   const [note, setNote] = useState(member?.request_note ?? '')
   const [busy, setBusy] = useState(false)
@@ -48,6 +49,16 @@ export function Onboarding() {
     document.addEventListener('visibilitychange', look)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look) }
   }, [waiting, refresh])
+
+  // 코드를 보내기 전에 명단 이메일을 가려서 보여 줘요.
+  const choosing = step1Done && method === 'choose' && member?.status === 'pending' && !member.request_note
+  useEffect(() => {
+    if (!choosing) return
+    let on = true
+    setHint(undefined)
+    signup.emailHint().then((h) => { if (on) setHint(h) }).catch((e) => { if (on) { setHint(null); setError(e) } })
+    return () => { on = false }
+  }, [choosing, member?.name, member?.cohort])
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null); setInfo(null)
@@ -72,7 +83,11 @@ export function Onboarding() {
 
   if (!member) return shell(1, <ErrorText error="회원 정보를 불러오지 못했어요. 새로고침해 주세요." />)
 
-  if (member.status === 'suspended' || member.status === 'withdrawn') {
+  if (member.status === 'withdrawn') {
+    return shell(3, <Card tone="sand"><h1 className="font-display font-bold text-2xl m-0">지금은 쓰지 않는 계정이에요</h1><p className="mt-2 text-muted">새 계정으로 옮겼다면 그 이메일로 로그인해 주세요. 궁금한 점은 관리자에게 문의해 주세요.</p></Card>)
+  }
+
+  if (member.status === 'suspended') {
     return shell(3, <Card tone="sand"><h1 className="font-display font-bold text-2xl m-0">이용이 정지된 계정이에요</h1><p className="mt-2 text-muted">관리자에게 문의해 주세요.</p></Card>)
   }
 
@@ -133,7 +148,7 @@ export function Onboarding() {
     return shell(3, (
       <>
         <h1 className="m-0 font-display font-bold text-[28px] leading-snug">가입이 승인되지 않았어요</h1>
-        <p className="text-muted">동문이 맞다면 관리자에게 초대 코드를 요청해 주세요.</p>
+        <p className="text-muted">전에 가입한 적이 있다면 로그아웃한 뒤 그때 쓴 이메일로 로그인해 보세요. 처음이라면 관리자에게 초대 코드를 요청해 주세요.</p>
         <Button variant="outline" onClick={() => setMethod('invite')}>초대 코드 입력</Button>
       </>
     ))
@@ -144,16 +159,27 @@ export function Onboarding() {
       <>
         <h1 className="m-0 font-display font-bold text-[28px] leading-snug">동문이 맞는지<br />확인할게요</h1>
         <p className="text-[15px] text-muted leading-relaxed">{member.name}님({member.cohort}기), 아래 방법 중 하나를 골라 주세요.</p>
-        <Button size="lg" disabled={busy}
-          onClick={() => run(async () => { setMasked(await signup.sendRosterCode(member.name, member.cohort!)); setMethod('code') })}>
-          명단 이메일로 코드 받기
-        </Button>
+        {hint === undefined ? <p className="m-0 text-sm text-muted">명단 이메일을 확인하고 있어요…</p> : hint ? (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-[15px]">명단에 등록된 이메일은 <b className="break-all">{hint}</b>이에요.</p>
+            <Button size="lg" disabled={busy}
+              onClick={() => run(async () => { setMasked(await signup.sendRosterCode(member.name, member.cohort!)); setMethod('code') })}>
+              이 이메일로 코드 받기
+            </Button>
+          </div>
+        ) : (
+          <Card>
+            <div className="font-bold">이메일로는 바로 확인할 수 없어요</div>
+            <p className="mt-1.5 mb-0 text-sm text-ink-soft leading-relaxed">전에 가입한 적이 있다면 로그아웃한 뒤 <b>그때 쓴 이메일로 로그인</b>해 보세요. 처음이라면 초대 코드를 넣거나 관리자에게 승인을 요청해 주세요.</p>
+            <Button variant="outline" className="mt-3" onClick={() => auth.signOut()}>다른 이메일로 로그인</Button>
+          </Card>
+        )}
         <Card tone="sand">
-          <div className="font-bold">이 이메일을 쓸 수 없나요?</div>
+          <div className="font-bold">{hint ? '이 이메일을 쓸 수 없나요?' : '초대 코드가 있나요?'}</div>
           <p className="mt-1.5 mb-3 text-sm text-ink-soft leading-relaxed">관리자에게 카카오톡으로 받은 1회용 초대 코드로도 확인할 수 있어요.</p>
           <Button variant="outline" onClick={() => setMethod('invite')}>초대 코드 입력</Button>
         </Card>
-        <button className="text-sm text-clay-dark cursor-pointer" onClick={() => setMethod('manual')}>명단에 없어요. 관리자에게 승인 요청할게요</button>
+        <button className="text-sm text-clay-dark cursor-pointer" onClick={() => setMethod('manual')}>관리자에게 승인을 요청할게요</button>
       </>
     ))
   }
