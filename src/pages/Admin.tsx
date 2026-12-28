@@ -74,22 +74,33 @@ function Pending({ onChange }: { onChange: () => void }) {
           <h2 className="font-display text-xl mt-0 mb-2">{c ? `${c}기` : '기수 미입력'} <span className="text-base text-muted">{ms.length}명</span></h2>
           <div className="flex flex-col gap-3">
             {ms.map((m) => {
-              const candidates = free.filter((r) => r.cohort === m.cohort)
-              const guess = candidates.find((r) => r.name.replace(/\s/g, '') === m.name.replace(/\s/g, ''))
+              // 기수를 잘못 고르고 가입하는 분이 있어서, 이름이 같으면 다른 기수의 명단도 보여 줘요.
+              const sameName = (r: RosterEntry) => r.name.replace(/\s/g, '') === m.name.replace(/\s/g, '')
+              const candidates = free.filter((r) => r.cohort === m.cohort || sameName(r))
+              const guess = candidates.find((r) => r.cohort === m.cohort && sameName(r))
+              const same = candidates.filter(sameName)
+              const elsewhere = guess ? [] : same
               const chosen = pick[m.id] ?? (guess ? String(guess.id) : '')
+              const approve = () => {
+                // 명단에 있는 분은 명단의 기수로만 승인해요. 연결하지 않으려면 다른 분인지 확인해요.
+                const other = !chosen && same.length > 0
+                if (other && !window.confirm(`명단에 같은 이름의 ${same.map((r) => `${r.cohort}기 ${r.name}`).join(', ')}님이 있어요. 이름만 같은 다른 분이 맞나요? 같은 분이면 취소하고 명단을 골라 주세요.`)) return
+                run(async () => { await admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null, other); list.reload(); onChange() })
+              }
               return (
                 <Card key={m.id} className="flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="font-bold">{m.name} <span className="text-sm text-muted font-normal">{m.email}</span></div>
                     {m.request_note ? <p className="m-0 mt-1 text-sm text-ink-soft">메모: {m.request_note}</p> : <p className="m-0 mt-1 text-xs text-muted">본인 확인 진행 중 (메모 없음)</p>}
                     <div className="text-xs text-muted mt-1">{fmtAgo(m.created_at)} 가입</div>
+                    {elsewhere.length > 0 && <p className="m-0 mt-1 text-sm text-clay-dark">{m.cohort ? `${m.cohort}기로 신청했지만, ` : ''}명단에는 같은 이름이 {elsewhere.map((r) => `${r.cohort}기`).join(', ')}에 있어요. 같은 분이면 명단을 골라 승인해 주세요. 기수가 명단대로 바뀌어요.</p>}
                   </div>
                   <Select aria-label="명단 연결" className="md:w-56" value={chosen} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                     <option value="">명단에 연결하지 않음</option>
                     {candidates.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.cohort}기)</option>)}
                   </Select>
                   <div className="flex gap-2">
-                    <Button variant="forest" disabled={busy} onClick={() => run(async () => { await admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null); list.reload(); onChange() })}>승인</Button>
+                    <Button variant="forest" disabled={busy} onClick={approve}>승인</Button>
                     <Button variant="outline" disabled={busy} onClick={() => run(async () => { await admin.setStatus(m.id, 'rejected'); list.reload(); onChange() })}>거절</Button>
                   </div>
                 </Card>
@@ -445,7 +456,7 @@ function UsageView() {
 }
 
 const ACTION: Record<string, string> = {
-  set_status: '회원 상태 변경', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
+  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
   dismiss_report: '신고 기각', unhide_content: '숨긴 내용 다시 보이기', set_group_status: '소모임 상태 변경', close_group: '소모임 닫기', delete_group: '소모임 삭제', withdraw: '회원 탈퇴', remove_roster: '명단에서 삭제', faculty_consent_request: '교수님 동의 메일', faculty_consent_agreed: '교수님 동의', faculty_consent_declined: '교수님 거절', faculty_consent_withdrawn: '교수님 동의 철회',
 }
 

@@ -90,6 +90,11 @@ export const signup = {
     return check(await sb.from('consent_log').select('id, version, terms, privacy, age14, optional_profile, agreed_at')
       .order('agreed_at', { ascending: false }).limit(20)) as ConsentRecord[]
   },
+  /** 고른 기수가 명단과 다른지. 확인하지 못하면 가입을 막지 않아요(승인 때 관리자가 확인해요). */
+  async cohortDiffers(name: string, cohort: number): Promise<boolean> {
+    const { data } = await sb.rpc('signup_cohort_differs', { p_name: name, p_cohort: cohort })
+    return data === true
+  },
   async submit(name: string, cohort: number, consent: boolean, degree: Degree = 'master') {
     check(await sb.rpc('submit_signup', { p_name: name, p_cohort: cohort, p_consent: consent, p_degree: degree }))
   },
@@ -451,8 +456,9 @@ export const admin = {
     if (status) q = q.eq('status', status)
     return check(await q.limit(1000)) as Member[]
   },
-  async setStatus(id: string, status: Member['status'], rosterId?: number | null) {
-    check(await sb.rpc('admin_set_status', { p_member: id, p_status: status, p_roster: rosterId ?? null }))
+  /** otherPerson: 명단에 같은 이름이 있지만 다른 분이라고 관리자가 확인했을 때만 true */
+  async setStatus(id: string, status: Member['status'], rosterId?: number | null, otherPerson = false) {
+    check(await sb.rpc('admin_set_status', { p_member: id, p_status: status, p_roster: rosterId ?? null, ...(otherPerson && { p_other_person: true }) }))
   },
   async setRole(id: string, role: Member['role']) {
     check(await sb.rpc('admin_set_role', { p_member: id, p_role: role }))
