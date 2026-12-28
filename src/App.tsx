@@ -22,6 +22,7 @@ import { Admin } from './pages/Admin'
 import { Privacy } from './pages/Privacy'
 import { InstallPage } from './pages/Install'
 import { Terms } from './pages/Terms'
+import { Updates } from './pages/Updates'
 import { FacultyConsent } from './pages/FacultyConsent'
 import { UpdateBar } from './components/UpdateBar'
 import { Reconsent } from './pages/Reconsent'
@@ -46,6 +47,7 @@ function Gate() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/updates" element={<Updates />} />
         <Route path="/faculty-consent/:token" element={<FacultyConsent />} />
         <Route path="*" element={<Login />} />
       </Routes>
@@ -57,6 +59,7 @@ function Gate() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/updates" element={<Updates />} />
         <Route path="/faculty-consent/:token" element={<FacultyConsent />} />
         <Route path="*" element={<Onboarding key={member?.id ?? 'none'} />} />
       </Routes>
@@ -68,6 +71,7 @@ function Gate() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/updates" element={<Updates />} />
         <Route path="/faculty-consent/:token" element={<FacultyConsent />} />
         <Route path="*" element={<Reconsent member={member} />} />
       </Routes>
@@ -96,6 +100,7 @@ function Gate() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="install" element={<InstallPage />} />
+        <Route path="updates" element={<Updates />} />
         <Route path="faculty-consent/:token" element={<FacultyConsent />} />
         {member.role === 'admin' && <Route path="admin" element={<Admin />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
