@@ -4,6 +4,11 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '1.9', date: '2026-12-28', changes: [
+    '모임 일정을 불러오는 동안 일정이 없다고 잠깐 나오던 문제 고침',
+    '휴대폰에서 장소 이름이 긴 일정이 화면 옆으로 넘치던 문제 고침',
+    '글을 쓰다가 나가기를 취소한 뒤 뒤로 가면 쓰던 글이 사라질 수 있던 문제 고침',
+  ] },
   { version: '1.8', date: '2026-12-28', changes: [
     '글을 읽고 뒤로 가면 목록에서 보던 자리로 돌아감',
     '쓰던 댓글이 있거나, 글을 쓰다가 알림을 눌러도 나가기 전에 먼저 물어봄',

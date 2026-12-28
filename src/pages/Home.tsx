@@ -99,7 +99,7 @@ export function Home() {
               <span className="flex items-center justify-center h-13 bg-paper text-ink rounded-[12px] font-bold group-hover:bg-sand">참석 응답하기</span>
             </div>
           </Link>
-        ) : <p className="m-0 mt-3 font-bold text-[19px]">예정된 모임이 없어요</p>}
+        ) : <p className="m-0 mt-3 font-bold text-[19px]">{upcoming.data ? '예정된 모임이 없어요' : upcoming.error ? '일정을 불러오지 못했어요' : '불러오는 중이에요'}</p>}
         {upcoming.data && upcoming.data.length > 1 && (
           <ul className="m-0 mt-5 p-0 list-none flex flex-col border-t border-night-soft">
             {upcoming.data.slice(1).map((e) => (

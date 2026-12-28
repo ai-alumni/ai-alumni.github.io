@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { events } from '../lib/api'
 import { useMe } from '../lib/session'
 import { EventList } from '../components/EventList'
-import { Button, Card, ErrorText, PageTitle, useAsync } from '../components/ui'
+import { Button, Card, ErrorText, PageTitle, Spinner, useAsync } from '../components/ui'
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -36,7 +36,7 @@ export function CalendarPage() {
 
   return (
     <div className="flex flex-wrap gap-7 items-start">
-      <section className="flex-[1_1_420px]">
+      <section className="min-w-0 flex-[1_1_420px]">
         <PageTitle action={<Link to="/events/new" className="no-underline"><Button>일정 등록</Button></Link>}>모임 일정</PageTitle>
         <Card>
           <div className="flex items-center justify-between mb-3">
@@ -59,9 +59,9 @@ export function CalendarPage() {
         <ErrorText error={error} />
         {dayEvents && <div className="mt-4"><h2 className="font-display text-lg">{ym.m + 1}월 {selected}일</h2><EventList items={dayEvents} /></div>}
       </section>
-      <section className="flex-[1_1_360px]">
+      <section className="min-w-0 flex-[1_1_360px]">
         <h2 className="font-display text-2xl mt-0 mb-4">다가오는 일정</h2>
-        <EventList items={upcoming.data ?? []} />
+        {upcoming.error ? <ErrorText error={upcoming.error} /> : upcoming.data ? <EventList items={upcoming.data} /> : <Spinner />}
         {me.role !== 'admin' && <p className="text-xs text-muted mt-3">전체 일정은 관리자가, 기수 일정은 같은 기수 동문이, 소모임 일정은 모임장이 등록해요.</p>}
       </section>
     </div>

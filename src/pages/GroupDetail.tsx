@@ -99,14 +99,14 @@ export function GroupDetail() {
               {closed ? null : mine?.active
                 ? <Link to={`/posts/new?group=${id}`} className="no-underline self-end"><Button size="sm">글쓰기</Button></Link>
                 : <p className="m-0 text-sm text-muted">관리자로 보고 있어요. 글을 쓰려면 소모임에 가입해 주세요.</p>}
-              <PostList posts={postList.data ?? []} />
+              {postList.loading ? <Spinner /> : postList.error ? <ErrorText error={postList.error} /> : <PostList posts={postList.data ?? []} />}
               <MorePosts list={postList} />
             </>
           )}
           {tab === 'events' && (
             <>
               {open && isLeader && <Link to={`/events/new?group=${id}`} className="no-underline self-end"><Button size="sm">일정 등록</Button></Link>}
-              <EventList items={eventList.data ?? []} />
+              {eventList.loading ? <Spinner /> : eventList.error ? <ErrorText error={eventList.error} /> : <EventList items={eventList.data ?? []} />}
             </>
           )}
           {tab === 'members' && (
