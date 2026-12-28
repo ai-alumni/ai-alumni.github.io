@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { posts } from '../lib/api'
+import { usePosts } from '../lib/usePosts'
 import { BOARD_LABEL, type Board } from '../lib/types'
-import { PostList } from '../components/PostList'
-import { Button, Chip, ErrorText, Input, PageTitle, Spinner, useAsync } from '../components/ui'
+import { MorePosts, PostList } from '../components/PostList'
+import { Button, Chip, ErrorText, Input, PageTitle, Spinner } from '../components/ui'
 
 const BOARDS = Object.keys(BOARD_LABEL) as Board[]
 
@@ -12,7 +12,8 @@ export function BoardPage() {
   const board = (params.get('b') as Board | null) ?? undefined
   const q = params.get('q') ?? ''
   const [text, setText] = useState(q)
-  const { data, loading, error } = useAsync(() => posts.list({ board, q }), [board, q])
+  useEffect(() => setText(q), [q])   // 뒤로 가거나 메뉴를 눌러 검색이 풀리면 검색창도 비워요
+  const list = usePosts({ board, q })
 
   const go = (b?: Board, query = q) => {
     const next: Record<string, string> = {}
@@ -31,8 +32,9 @@ export function BoardPage() {
       <form className="mb-4" onSubmit={(e) => { e.preventDefault(); go(board, text) }}>
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="제목이나 내용으로 검색" aria-label="글 검색" className="rounded-full" />
       </form>
-      <ErrorText error={error} />
-      {loading ? <Spinner /> : <PostList posts={data ?? []} showBoard={!board} />}
+      <ErrorText error={list.error} />
+      {list.loading ? <Spinner /> : <PostList posts={list.data ?? []} showBoard={!board} />}
+      <MorePosts list={list} />
     </div>
   )
 }

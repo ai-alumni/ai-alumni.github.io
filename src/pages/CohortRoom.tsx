@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { events, members, posts } from '../lib/api'
+import { events, members } from '../lib/api'
+import { usePosts } from '../lib/usePosts'
 import { useMe } from '../lib/session'
 import { fmtPrograms } from '../lib/format'
 import { EventList } from '../components/EventList'
-import { PostList } from '../components/PostList'
+import { MorePosts, PostList } from '../components/PostList'
 import { Avatar, Button, Card, Empty, ErrorText, Spinner, useAsync } from '../components/ui'
 
 const TABS = [{ t: 'posts', label: '글과 사진' }, { t: 'events', label: '일정' }, { t: 'members', label: '동문' }] as const
@@ -17,7 +18,7 @@ export function CohortRoom() {
   const isMember = mine.data?.includes(n) ?? false
   const canView = Number.isInteger(n) && n > 0 && (isMember || me.role === 'admin')
   const [tab, setTab] = useState<(typeof TABS)[number]['t']>('posts')
-  const postList = useAsync(() => (canView ? posts.list({ cohort: n }) : Promise.resolve([])), [n, canView])
+  const postList = usePosts({ cohort: n }, canView)
   const eventList = useAsync(() => (canView ? events.upcoming(20, { cohort: n }) : Promise.resolve([])), [n, canView])
   const people = useAsync(() => (canView ? members.directory({ cohort: n }) : Promise.resolve([])), [n, canView])
 
@@ -45,6 +46,7 @@ export function CohortRoom() {
           {isMember && <Link to={`/posts/new?cohort=${n}`} className="no-underline self-end"><Button size="sm">글쓰기</Button></Link>}
           <ErrorText error={postList.error} />
           {postList.loading ? <Spinner /> : !postList.error && <PostList posts={postList.data ?? []} />}
+          <MorePosts list={postList} />
         </>
       )}
       {tab === 'events' && (

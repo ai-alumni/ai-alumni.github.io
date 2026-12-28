@@ -16,7 +16,7 @@ export function Privacy() {
       <p>이 목적 밖으로는 쓰지 않으며, 목적이 바뀌면 다시 알리고 동의를 받습니다.</p>
 
       <h2>2. 처리 항목과 근거</h2>
-      <table>
+      <div className="overflow-x-auto"><table>
         <thead><tr><th>구분</th><th>항목</th><th>근거</th></tr></thead>
         <tbody>
           <tr><td>필수</td><td>이름, 기수, 이메일(로그인·연락용, 공개 범위는 직접 선택), 본인 확인 방법(명단 이메일·인증 코드·초대 코드·관리자 승인), 승인 요청 메모, 동의 기록(버전·시각)</td><td>정보주체 동의(제15조 제1항 제1호)</td></tr>
@@ -27,7 +27,7 @@ export function Privacy() {
           <tr><td>동문 명단</td><td>이름, 기수, 석사·박사 과정, 명단 이메일, 탈퇴·삭제 요청 시각 (운영진이 학교·동문회 명단에서 옮겨 넣음)</td><td>동문 확인 목적에 한해 이용. 출처는 아래 9번</td></tr>
           <tr><td>자기소개 자료 정리본</td><td>학번, 과정, 전화번호, 직장, 직함, 지도교수, 연구실, 이력, 소개, 외부 링크, 사진 (기수별 자기소개 발표 자료에서 운영진이 옮겨 둠)</td><td>본인이 가입해 선택 동의 후 고른 항목만 프로필로 옮김. 가입 전에는 이름·기수·사진만 승인된 회원에게 보이고, 나머지는 관리자만 봄. 출처는 아래 9번</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <p>주민등록번호, 건강, 사상·신념 같은 민감정보와 고유식별정보는 받지 않습니다. 경조사 게시판에도 꼭 필요한 범위만 적어 주세요.</p>
 
       <h2>3. 회원 사이의 공개 범위</h2>
@@ -50,7 +50,7 @@ export function Privacy() {
 
       <h2>6. 처리 위탁과 국외 이전</h2>
       <p>사이트는 무료 클라우드 서비스를 빌려 씁니다. 아래 회사들이 운영진을 대신해 정보를 보관하거나 전달하며, 일부는 해외 회사여서 「개인정보 보호법」 제28조의8에 따라 알려 드립니다.</p>
-      <table>
+      <div className="overflow-x-auto"><table>
         <thead><tr><th>받는 곳 (국가)</th><th>하는 일</th><th>항목</th><th>이전 시기·방법</th><th>보유 기간</th></tr></thead>
         <tbody>
           <tr><td>Supabase Inc. (미국 회사, 서버는 대한민국 서울 리전의 AWS)</td><td>데이터베이스, 사진 저장, 로그인 처리</td><td>2번의 모든 항목</td><td>이용할 때마다 암호화된 통신(HTTPS)으로 저장</td><td>탈퇴 또는 위탁 계약 종료 시까지</td></tr>
@@ -58,7 +58,7 @@ export function Privacy() {
           <tr><td>브라우저 회사의 푸시 서버: Google LLC(Chrome·안드로이드), Apple Inc.(iPhone·Safari), Mozilla(Firefox), Microsoft(Edge) 등 (미국 등)</td><td>푸시 알림을 기기까지 전달</td><td>기기 알림 주소, 암호화된 알림 내용(제목·요약, 받는 기기에서만 풀림)</td><td>알림을 보낼 때 암호화 통신으로. 기기에서 알림을 켤 때 안내하고 동의를 받습니다</td><td>전달 후 최대 24시간(전달되지 않은 알림)</td></tr>
           <tr><td>GitHub, Inc. (미국)</td><td>사이트 화면 파일 제공(GitHub Pages)</td><td>접속 IP, 브라우저 정보(GitHub 서버 접속 기록)</td><td>사이트에 접속할 때</td><td>GitHub 정책에 따름</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <p>국외 이전을 원하지 않으면 가입하지 않거나 탈퇴할 수 있습니다. 다만 이 경우 사이트를 이용할 수 없습니다. 위탁받는 곳이 바뀌면 이 방침을 고쳐 알립니다.</p>
 
       <h2>7. 동문의 권리와 행사 방법</h2>
@@ -92,12 +92,12 @@ export function Privacy() {
       <p>광고·분석용 쿠키나 추적 도구는 쓰지 않습니다. 알림을 켜면 브라우저가 이 사이트 전용 알림 주소를 만들고, 앱 화면 파일을 기기에 저장해 둡니다(개인정보는 저장하지 않음). 로그인 상태를 유지하기 위해 브라우저 저장소(localStorage)에 로그인 토큰을 저장합니다. 로그아웃하거나 브라우저 설정에서 사이트 데이터를 지우면 삭제됩니다.</p>
 
       <h2>12. 개인정보 보호책임자</h2>
-      <table>
+      <div className="overflow-x-auto"><table>
         <tbody>
           <tr><th>보호책임자</th><td>{PRIVACY_OFFICER} ({OPERATOR})</td></tr>
           <tr><th>연락처</th><td><Contact /></td></tr>
         </tbody>
-      </table>
+      </table></div>
       <p>개인정보 침해로 도움이 필요하면 아래 기관에도 문의할 수 있습니다.</p>
       <ul>
         <li>개인정보침해 신고센터 (privacy.kisa.or.kr, 국번 없이 118)</li>

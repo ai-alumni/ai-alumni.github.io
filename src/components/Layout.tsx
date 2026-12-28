@@ -22,7 +22,7 @@ export function Layout() {
   const on = (n: (typeof nav)[number], isActive: boolean) => isActive || (!!n.also && pathname.startsWith(n.also))
   return (
     <div className="min-h-dvh bg-cream pb-24 md:pb-10">
-      <header className="sticky top-0 z-30 bg-cream/90 backdrop-blur">
+      <header className="sticky top-[var(--update-bar,0px)] z-30 bg-cream/90 backdrop-blur">
         <div className="max-w-[1240px] mx-auto px-4 md:px-8 py-3 md:py-4 flex items-center gap-4">
           <Link to="/" className="flex items-center gap-2.5 font-display font-bold text-[17px] md:text-[19px] text-ink hover:text-ink no-underline tracking-[-0.02em]">
             <img src={`${import.meta.env.BASE_URL}deu-emblem.png`} alt="동의대학교" width={36} height={37} className="w-9 h-9 object-contain" />

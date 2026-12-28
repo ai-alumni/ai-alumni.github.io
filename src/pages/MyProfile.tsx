@@ -4,6 +4,7 @@ import { auth, members, signup, storage, type ProfilePatch } from '../lib/api'
 import { TERMS_VERSION } from '../lib/legal'
 import { resizeProfile, newFileName } from '../lib/image'
 import { useSession, useMe } from '../lib/session'
+import { useUnsaved } from '../lib/useUnsaved'
 import { fmtAgo, fmtDateTime, fmtPrograms, webUrl } from '../lib/format'
 import { FIELD_OPTIONS, type Link as LinkT, type MemberHistory, type Privacy, type Visibility } from '../lib/types'
 import { Avatar, Button, Card, Chip, ErrorText, Field, Input, Modal, PageTitle, Textarea, useAsync } from '../components/ui'
@@ -47,6 +48,7 @@ export function MyProfile() {
   const { refresh, session } = useSession()
   const [form, setForm] = useState<ProfilePatch>({})
   const [privacy, setPrivacy] = useState<Privacy | null>(null)
+  const [savedPrivacy, setSavedPrivacy] = useState<Privacy | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
@@ -70,7 +72,7 @@ export function MyProfile() {
 
   useEffect(() => {
     setForm({ email: me.email, phone: me.phone, company: me.company, title: me.title, fields: me.fields, bio: me.bio, links: me.links, mentor: me.mentor })
-    members.privacy(me.id).then(setPrivacy).catch(setError)
+    members.privacy(me.id).then((p) => { setPrivacy(p); setSavedPrivacy(p) }).catch(setError)
   }, [me])
 
   useEffect(() => {
@@ -81,6 +83,9 @@ export function MyProfile() {
 
   const set = <K extends keyof ProfilePatch>(k: K, v: ProfilePatch[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }
   const links = (form.links ?? []) as LinkT[]
+  const dirty = JSON.stringify(privacy) !== JSON.stringify(savedPrivacy)
+    || (Object.keys(form) as (keyof ProfilePatch)[]).some((k) => JSON.stringify(form[k] || null) !== JSON.stringify(me[k] || null))
+  const release = useUnsaved(dirty)
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null)
@@ -297,7 +302,7 @@ export function MyProfile() {
         <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} aria-label="확인 문구" />
         <ErrorText error={error} />
         <Button variant="danger" className="mt-4 w-full" disabled={confirmText !== '탈퇴' || busy}
-          onClick={() => run(async () => { await members.withdraw(me.id, removeRoster); window.location.reload() })}>탈퇴하기</Button>
+          onClick={() => run(async () => { await members.withdraw(me.id, removeRoster); release(); window.location.reload() })}>탈퇴하기</Button>
       </Modal>
     </div>
   )

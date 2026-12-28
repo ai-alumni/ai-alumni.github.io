@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { groups, posts, storage } from '../lib/api'
 import { newFileName, resizePostPhoto } from '../lib/image'
 import { useMe } from '../lib/session'
+import { useUnsaved } from '../lib/useUnsaved'
 import { BOARD_LABEL, type Board, type Post } from '../lib/types'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { RichEditor } from '../components/RichEditor'
@@ -57,6 +58,11 @@ export function PostEditor() {
   const kept = before.filter((ph) => !removed.includes(ph.id))
   const nextSort = (before.at(-1)?.sort ?? -1) + 1
 
+  const dirty = files.length > 0 || removed.length > 0 || (existing
+    ? title !== existing.title || body !== existing.body || board !== existing.board || pinned !== existing.pinned
+    : !editId && Boolean(title.trim() || body.trim()))
+  const release = useUnsaved(dirty)
+
   async function submit() {
     setBusy(true); setError(null)
     try {
@@ -87,6 +93,7 @@ export function PostEditor() {
           throw new Error(`글은 저장됐지만 사진 ${ready.length - i}장을 못 올렸어요. 다시 누르면 남은 사진만 올려요. (${e instanceof Error ? e.message : e})`)
         }
       }
+      release()
       nav(`/posts/${id}`, { replace: true })
     } catch (e) {
       setError(e)

@@ -121,7 +121,7 @@ function parseCsv(text: string) {
     if (!t || /^(이름|name)/i.test(t)) continue
     const [name, cohort, email] = t.split(/[,\t]/).map((x) => x?.trim())
     const c = Number(String(cohort).replace(/기$/, ''))
-    if (!name || !Number.isInteger(c) || c < 1) { bad.push(t); continue }
+    if (!name || !COHORTS.includes(c) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { bad.push(t); continue }
     rows.push({ name, cohort: c, email: email ? email.toLowerCase() : null })
   }
   return { rows, bad }
@@ -147,7 +147,7 @@ function Roster({ onChange }: { onChange: () => void }) {
       const seen = new Set((list.data ?? []).map((r) => r.email?.toLowerCase()))
       const dup = parsed.rows.filter((r) => r.email && (seen.has(r.email) || !seen.add(r.email)))
       if (dup.length) throw new Error(`이메일이 이미 명단에 있거나 두 번 적혀 있어요: ${dup.map((r) => `${r.name} ${r.email}`).join(', ')}. 고친 뒤 다시 눌러 주세요. 아직 아무도 추가하지 않았어요`)
-      await admin.addRoster(parsed.rows); setCsv(''); list.reload()
+      await admin.addRoster(parsed.rows); setCsv(parsed.bad.join('\n')); list.reload()
     })
   }
 
@@ -187,7 +187,7 @@ function Roster({ onChange }: { onChange: () => void }) {
         <h2 className="m-0 font-display text-xl">명단 추가</h2>
         <p className="m-0 text-sm text-muted">한 줄에 한 명씩 <b>이름, 기수, 이메일</b> 순서로 붙여 넣으세요. 엑셀에서 세 열을 복사해 붙여 넣어도 돼요. 이메일이 명단과 같은 동문은 로그인하자마자 자동 승인돼요.</p>
         <Textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'홍길동, 1, hong@example.com\n김영희, 2, kim@example.com'} className="font-mono text-sm min-h-36" />
-        {csv && <p className="m-0 text-sm">{parsed.rows.length}명 인식{parsed.bad.length ? `, ${parsed.bad.length}줄은 형식이 맞지 않아 건너뜀` : ''}</p>}
+        {csv && <p className="m-0 text-sm">{parsed.rows.length}명 인식{parsed.bad.length ? `. ${parsed.bad.length}줄은 이름, 기수(1~${Math.max(...COHORTS)}), 이메일을 다시 확인해 주세요. 추가하지 않고 입력창에 남겨 둬요: ${parsed.bad.join(' / ')}` : ''}</p>}
         <ErrorText error={error} />
         <Button className="self-start" disabled={busy || !parsed.rows.length} onClick={addRows}>명단에 추가</Button>
       </Card>

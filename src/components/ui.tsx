@@ -128,7 +128,7 @@ export function PageTitle({ children, sub, action }: { children: ReactNode; sub?
  * 아이폰에서 자판을 닫은 뒤 화면 아래 끝에 닿지 않을 때가 있어서, 아래 버튼과 별도로 위에도 둬요. */
 export function EditorBar({ title, sub, action, children }: { title: ReactNode; sub?: ReactNode; action: ReactNode; children?: ReactNode }) {
   return (
-    <div className="sticky top-[66px] md:top-[74px] z-20 bg-cream py-2 mb-3">
+    <div className="sticky top-[calc(66px+var(--update-bar,0px))] md:top-[calc(74px+var(--update-bar,0px))] z-20 bg-cream py-2 mb-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="m-0 font-display font-bold text-[23px] md:text-[30px] leading-tight">{title}</h1>

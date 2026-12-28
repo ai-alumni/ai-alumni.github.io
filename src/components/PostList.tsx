@@ -4,7 +4,8 @@ import { members, storage } from '../lib/api'
 import { fmtAgo } from '../lib/format'
 import { plainText } from '../lib/richtext'
 import { BOARD_LABEL, type DirectoryEntry, type Post } from '../lib/types'
-import { Empty, Tag } from './ui'
+import type { usePosts } from '../lib/usePosts'
+import { Button, Empty, Tag } from './ui'
 
 export function PostList({ posts, showBoard = true }: { posts: Post[]; showBoard?: boolean }) {
   const [authors, setAuthors] = useState<Record<string, DirectoryEntry>>({})
@@ -40,4 +41,10 @@ export function PostList({ posts, showBoard = true }: { posts: Post[]; showBoard
       })}
     </div>
   )
+}
+
+/** 목록 아래의 '더 보기'. 글이 더 있을 때만 보여요. */
+export function MorePosts({ list }: { list: ReturnType<typeof usePosts> }) {
+  if (list.loading || !list.more) return null
+  return <Button variant="outline" className="w-full mt-3" disabled={list.loadingMore} onClick={list.more}>{list.loadingMore ? '불러오는 중…' : '이전 글 더 보기'}</Button>
 }
