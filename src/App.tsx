@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createHashRouter, Navigate, Route, RouterProvider, Routes } from 'react-router-dom'
 import { isConfigured } from './lib/api'
 import { SessionProvider, useSession } from './lib/session'
 import { Layout } from './components/Layout'
@@ -24,6 +24,7 @@ import { InstallPage } from './pages/Install'
 import { Terms } from './pages/Terms'
 import { Updates } from './pages/Updates'
 import { FacultyConsent } from './pages/FacultyConsent'
+import { ScrollToTop } from './components/ScrollToTop'
 import { UpdateBar } from './components/UpdateBar'
 import { Reconsent } from './pages/Reconsent'
 import { TERMS_VERSION } from './lib/legal'
@@ -109,14 +110,15 @@ function Gate() {
   )
 }
 
+// 저장하지 않고 나갈 때 묻는 기능(useUnsaved)은 createHashRouter 에서만 돼요.
+const router = createHashRouter([{ path: '*', element: <><ScrollToTop /><Gate /></> }])
+
 export default function App() {
   if (!isConfigured) return <NotConfigured />
   return (
     <SessionProvider>
       <UpdateBar />
-      <HashRouter>
-        <Gate />
-      </HashRouter>
+      <RouterProvider router={router} />
     </SessionProvider>
   )
 }

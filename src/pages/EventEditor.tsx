@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { events, groups, members } from '../lib/api'
 import { useMe } from '../lib/session'
+import { useUnsaved } from '../lib/useUnsaved'
 import { fromLocalInput, toLocalInput } from '../lib/format'
 import { RichEditor } from '../components/RichEditor'
 import { Button, Card, EditorBar, ErrorText, Field, Input, Select, useAsync } from '../components/ui'
@@ -27,15 +28,22 @@ export function EventEditor() {
   const [groupName, setGroupName] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState<string | null>(null)
 
   useEffect(() => {
     if (editId) events.get(editId).then((e) => {
       if (!e) return
       setTitle(e.title); setStart(toLocalInput(e.starts_at)); setEnd(toLocalInput(e.ends_at)); setLocation(e.location ?? '')
       setDescription(e.description ?? ''); setAudience(e.cohort ? 'cohort' : 'all'); setCohort(e.cohort ?? me.cohort); setGroupId(e.group_id)
+      setLoaded(JSON.stringify([e.title, toLocalInput(e.starts_at), toLocalInput(e.ends_at), e.location ?? '', e.description ?? '', e.cohort]))
     }).catch(setError)
   }, [editId, me.cohort])
   useEffect(() => { if (groupId) groups.get(groupId).then((g) => setGroupName(g?.name ?? null)) }, [groupId])
+
+  // 입력값이 처음(새 일정은 빈칸, 고칠 때는 불러온 값)과 다르면 저장하지 않은 것으로 봐요.
+  const target = audience === 'all' ? null : cohort
+  const now = JSON.stringify([title, start, end, location, description, target])
+  const release = useUnsaved(editId ? loaded !== null && now !== loaded : Boolean(title || start || end || location || description))
 
   async function submit() {
     if (end && end < start) { setError('끝나는 시간이 시작보다 빨라요. 시간을 다시 확인해 주세요'); return }
@@ -48,6 +56,7 @@ export function EventEditor() {
       let id = editId
       if (id) { const { created_by: _c, ...upd } = row; void _c; await events.update(id, upd) }
       else id = await events.create(row)
+      release()
       nav(`/events/${id}`, { replace: true })
     } catch (e) { setError(e) } finally { setBusy(false) }
   }

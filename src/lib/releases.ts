@@ -4,6 +4,13 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '1.7', date: '2026-12-28', changes: [
+    '다른 화면으로 가면 맨 위부터 보임',
+    '글, 일정, 프로필을 저장하지 않고 나가려 하면 먼저 물어봄',
+    '이야기, 소모임, 기수 방에서 50개가 넘는 글도 더 보기로 볼 수 있음',
+    '휴대폰에서 개인정보 처리방침의 표가 화면 밖으로 넘치던 문제 고침',
+    '이야기 검색창에 지난 검색어가 남던 문제와 새 버전 안내가 메뉴를 가리던 문제 고침',
+  ] },
   { version: '1.6', date: '2026-12-28', changes: [
     '홈의 꼭 볼 소식 숫자를 안 읽은 글 수로 바꿈, 글을 열어 보면 줄어듦(기기마다 따로 셈)',
   ] },

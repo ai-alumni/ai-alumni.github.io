@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { admin, events, groups, members, posts } from '../lib/api'
+import { admin, events, groups, members } from '../lib/api'
+import { usePosts } from '../lib/usePosts'
 import type { DirectoryEntry } from '../lib/types'
 import { useMe } from '../lib/session'
 import { EventList } from '../components/EventList'
-import { PostList } from '../components/PostList'
+import { MorePosts, PostList } from '../components/PostList'
 import { CloseGroupModal, DeleteGroupModal } from '../components/GroupActions'
 import { Avatar, Button, Card, Empty, ErrorText, Field, Input, Modal, Select, Spinner, Tag, Textarea, useAsync } from '../components/ui'
 
@@ -23,7 +24,7 @@ export function GroupDetail() {
   const isMember = !!mine?.active || me.role === 'admin'
   const isLeader = group?.leader_id === me.id
   const isAdmin = me.role === 'admin'
-  const postList = useAsync(() => (isMember ? posts.list({ groupId: id }) : Promise.resolve([])), [id, isMember])
+  const postList = usePosts({ groupId: id }, isMember)
   const eventList = useAsync(() => (isMember ? events.upcoming(20, { groupId: id }) : Promise.resolve([])), [id, isMember])
   const [error, setError] = useState<unknown>(null)
   const [edit, setEdit] = useState(false)
@@ -99,6 +100,7 @@ export function GroupDetail() {
                 ? <Link to={`/posts/new?group=${id}`} className="no-underline self-end"><Button size="sm">글쓰기</Button></Link>
                 : <p className="m-0 text-sm text-muted">관리자로 보고 있어요. 글을 쓰려면 소모임에 가입해 주세요.</p>}
               <PostList posts={postList.data ?? []} />
+              <MorePosts list={postList} />
             </>
           )}
           {tab === 'events' && (
