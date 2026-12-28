@@ -4,7 +4,7 @@ import { useSession } from '../lib/session'
 import { COHORTS, type ConsentChoice, type Degree } from '../lib/types'
 import { NO_CONSENT, TERMS_VERSION, requiredOk } from '../lib/legal'
 import { ConsentForm } from '../components/ConsentForm'
-import { Button, Card, ErrorText, Field, Input, Segmented, Select, Textarea } from '../components/ui'
+import { Button, Card, ErrorText, Field, Input, Modal, Segmented, Select, Textarea } from '../components/ui'
 
 type Method = 'choose' | 'code' | 'invite' | 'manual'
 
@@ -22,7 +22,8 @@ function Steps({ step }: { step: number }) {
 export function Onboarding() {
   const { member, refresh, session } = useSession()
   const [name, setName] = useState(member?.name ?? '')
-  const [cohort, setCohort] = useState<number>(member?.cohort ?? 1)
+  const [cohort, setCohort] = useState<number>(member?.cohort ?? 0)   // 0: 아직 안 고름
+  const [askCohort, setAskCohort] = useState(false)
   const [degree, setDegree] = useState<Degree>('master')
   const [consent, setConsent] = useState<ConsentChoice>(NO_CONSENT)
   const [method, setMethod] = useState<Method>('choose')
@@ -76,12 +77,21 @@ export function Onboarding() {
   }
 
   if (!step1Done) {
+    const submit = (confirmed: boolean) => run(async () => {
+      await signup.consent(TERMS_VERSION, consent)
+      if (!confirmed && await signup.cohortDiffers(name, cohort)) return setAskCohort(true)
+      setAskCohort(false)
+      await signup.submit(name, cohort, true, degree)
+      await refresh()
+    })
     return shell(1, (
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await signup.consent(TERMS_VERSION, consent); await signup.submit(name, cohort, true, degree); await refresh() }) }}>
+      <>
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
         <h1 className="m-0 font-display font-bold text-[28px] leading-snug">처음 오셨군요.<br />이름과 기수를 알려 주세요</h1>
         <Field label="이름 (명단에 올라간 이름)"><Input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
         <Field label="기수">
-          <Select value={cohort} onChange={(e) => setCohort(Number(e.target.value))}>
+          <Select required value={cohort || ''} onChange={(e) => setCohort(Number(e.target.value))}>
+            <option value="" disabled>기수를 골라 주세요</option>
             {COHORTS.map((c) => <option key={c} value={c}>{c}기</option>)}
           </Select>
         </Field>
@@ -91,8 +101,19 @@ export function Onboarding() {
           <span className="text-[13px] text-muted">석사 뒤 박사를 하셨다면 박사 기수와 박사를 골라 주세요. 석사 기수는 운영진이 함께 이어 드려요.</span>
         </div>
         <ConsentForm value={consent} onChange={setConsent} />
-        <Button size="lg" disabled={busy || !requiredOk(consent) || !name.trim()}>동의하고 다음</Button>
+        <Button size="lg" disabled={busy || !requiredOk(consent) || !name.trim() || !cohort}>동의하고 다음</Button>
       </form>
+      <Modal open={askCohort} onClose={() => setAskCohort(false)} title="기수를 한 번 더 확인해 주세요">
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-sm leading-relaxed">고르신 <b>{cohort}기</b>가 동문 명단의 기수와 달라요. 잘못 골랐다면 다시 골라 주세요. 맞다면 그대로 진행하고, 운영진이 명단과 확인한 뒤 승인해 드려요.</p>
+          <ErrorText error={error} />
+          <div className="flex flex-wrap gap-2 justify-end">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => submit(true)}>{cohort}기가 맞아요</Button>
+            <Button type="button" onClick={() => setAskCohort(false)}>다시 고르기</Button>
+          </div>
+        </div>
+      </Modal>
+      </>
     ))
   }
 
