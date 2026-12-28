@@ -6,6 +6,7 @@ export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date
 export const RELEASES: Release[] = [
   { version: '1.4', date: '2026-12-28', changes: [
     '화면 맨 아래에 사이트 버전 표시, 누르면 고친 내역 보기',
+    '가입할 때 고른 기수가 명단과 다르면 한 번 더 확인',
   ] },
   { version: '1.3', date: '2026-12-22', changes: [
     '같은 기수끼리만 보는 기수 방',
