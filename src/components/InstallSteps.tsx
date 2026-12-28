@@ -222,7 +222,7 @@ function Screen({ id }: { id: ScreenId }) {
 /** 기기 모양 틀 안에 화면을 그려요. 단계가 바뀌면 다시 그려서 움직임이 처음부터 나와요. */
 function DeviceMock({ screen, desktop }: { screen: ScreenId; desktop?: boolean }) {
   return (
-    <div aria-hidden="true" className={`mx-auto bg-ink/90 p-2 ${desktop ? 'w-full max-w-[420px] aspect-[4/3] rounded-[16px]' : 'w-[240px] h-[440px] rounded-[32px]'}`}>
+    <div aria-hidden="true" className={`mx-auto bg-ink/90 p-2 ${desktop ? 'w-full max-w-[420px] aspect-[4/3] rounded-[16px]' : 'w-[240px] max-w-full h-[440px] rounded-[32px]'}`}>
       <div key={screen} className={`w-full h-full bg-cream overflow-hidden flex flex-col ${desktop ? 'rounded-[10px]' : 'rounded-[26px]'}`}>
         <Screen id={screen} />
       </div>
@@ -242,10 +242,10 @@ export function StepPlayer({ guide }: { guide: GuideId }) {
   }, [playing, i, steps.length])
   const step = steps[Math.min(i, steps.length - 1)]
   return (
-    <div className="grid md:grid-cols-[280px_1fr] gap-6 items-start">
+    <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-6 items-start">
       <div className="flex flex-col gap-3">
         <DeviceMock screen={step.screen} desktop={guide.startsWith('pc') || guide === 'mac-safari'} />
-        <div className="flex justify-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button variant="outline" size="sm" aria-label="이전 단계" onClick={() => { setPlaying(false); setI((k) => (k - 1 + steps.length) % steps.length) }}><IconChevronLeft {...s} /></Button>
           <Button variant="outline" size="sm" onClick={() => setPlaying(!playing)}>{playing ? <><IconPlayerPause {...s} />멈춤</> : <><IconPlayerPlay {...s} />차례로 보기</>}</Button>
           <Button variant="outline" size="sm" aria-label="다음 단계" onClick={() => { setPlaying(false); setI((k) => (k + 1) % steps.length) }}><IconChevronRight {...s} /></Button>

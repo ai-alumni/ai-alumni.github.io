@@ -4,6 +4,12 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '1.8', date: '2026-12-28', changes: [
+    '글을 읽고 뒤로 가면 목록에서 보던 자리로 돌아감',
+    '쓰던 댓글이 있거나, 글을 쓰다가 알림을 눌러도 나가기 전에 먼저 물어봄',
+    '프로필을 적다가 사진을 바꿔도 적던 내용이 그대로 남음',
+    '아주 좁은 휴대폰에서 앱 설치 방법 화면이 옆으로 넘치던 문제 고침',
+  ] },
   { version: '1.7', date: '2026-12-28', changes: [
     '다른 화면으로 가면 맨 위부터 보임',
     '글, 일정, 프로필을 저장하지 않고 나가려 하면 먼저 물어봄',

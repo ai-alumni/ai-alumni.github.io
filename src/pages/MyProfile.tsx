@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { auth, members, signup, storage, type ProfilePatch } from '../lib/api'
 import { TERMS_VERSION } from '../lib/legal'
@@ -6,7 +6,7 @@ import { resizeProfile, newFileName } from '../lib/image'
 import { useSession, useMe } from '../lib/session'
 import { useUnsaved } from '../lib/useUnsaved'
 import { fmtAgo, fmtDateTime, fmtPrograms, webUrl } from '../lib/format'
-import { FIELD_OPTIONS, type Link as LinkT, type MemberHistory, type Privacy, type Visibility } from '../lib/types'
+import { FIELD_OPTIONS, type Link as LinkT, type Member, type MemberHistory, type Privacy, type Visibility } from '../lib/types'
 import { Avatar, Button, Card, Chip, ErrorText, Field, Input, Modal, PageTitle, Textarea, useAsync } from '../components/ui'
 import { PasswordForm } from '../components/PasswordForm'
 import { NotificationSettings } from '../components/NotificationSettings'
@@ -42,6 +42,9 @@ function diffKeys(h: MemberHistory) {
   return Object.keys(LABELS).filter((k) => JSON.stringify((h.old_data as Record<string, unknown>)[k]) !== JSON.stringify((h.new_data as Record<string, unknown>)[k]))
 }
 
+/** 빈칸과 값 없음은 같은 것으로 봐요 */
+const same = (a: unknown, b: unknown) => JSON.stringify(a || null) === JSON.stringify(b || null)
+
 export function MyProfile() {
   const hasPassword = useHasPassword()
   const me = useMe()
@@ -49,6 +52,8 @@ export function MyProfile() {
   const [form, setForm] = useState<ProfilePatch>({})
   const [privacy, setPrivacy] = useState<Privacy | null>(null)
   const [savedPrivacy, setSavedPrivacy] = useState<Privacy | null>(null)
+  const savedPrivacyRef = useRef<Privacy | null>(null)
+  const base = useRef<Member | null>(null)   // 입력칸을 마지막으로 채운 회원 정보
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
@@ -71,8 +76,16 @@ export function MyProfile() {
   const [oldPhotos, setOldPhotos] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    setForm({ email: me.email, phone: me.phone, company: me.company, title: me.title, fields: me.fields, bio: me.bio, links: me.links, mentor: me.mentor })
-    members.privacy(me.id).then((p) => { setPrivacy(p); setSavedPrivacy(p) }).catch(setError)
+    // 사진만 바꿔도 회원 정보를 다시 읽어요. 그때 저장하지 않은 입력은 지우지 않고, 서버에서 바뀐 항목만 새로 채워요.
+    const prev = base.current
+    base.current = me
+    const fresh: ProfilePatch = { email: me.email, phone: me.phone, company: me.company, title: me.title, fields: me.fields, bio: me.bio, links: me.links, mentor: me.mentor }
+    setForm((f) => prev ? { ...fresh, ...Object.fromEntries(Object.entries(f).filter(([k]) => same(prev[k as keyof ProfilePatch], me[k as keyof ProfilePatch]))) } : fresh)
+    members.privacy(me.id).then((p) => {
+      setPrivacy((cur) => (prev && cur && !same(cur, savedPrivacyRef.current) ? cur : p))
+      savedPrivacyRef.current = p
+      setSavedPrivacy(p)
+    }).catch(setError)
   }, [me])
 
   useEffect(() => {
@@ -83,8 +96,7 @@ export function MyProfile() {
 
   const set = <K extends keyof ProfilePatch>(k: K, v: ProfilePatch[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }
   const links = (form.links ?? []) as LinkT[]
-  const dirty = JSON.stringify(privacy) !== JSON.stringify(savedPrivacy)
-    || (Object.keys(form) as (keyof ProfilePatch)[]).some((k) => JSON.stringify(form[k] || null) !== JSON.stringify(me[k] || null))
+  const dirty = !same(privacy, savedPrivacy) || (Object.keys(form) as (keyof ProfilePatch)[]).some((k) => !same(form[k], me[k]))
   const release = useUnsaved(dirty)
 
   async function run(fn: () => Promise<void>) {
@@ -115,6 +127,7 @@ export function MyProfile() {
         void _m
         await members.setPrivacy(me.id, p)
       }
+      base.current = null   // 저장했으니 서버 값으로 모두 다시 채워요
       await refresh()
       setSaved(true)
     })
