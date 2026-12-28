@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { IconSearch } from '@tabler/icons-react'
 import { events, members, posts } from '../lib/api'
 import { useMe } from '../lib/session'
+import { readPosts } from '../lib/readPosts'
 import { fmtAgo, fmtDate, fmtPrograms, fmtTime } from '../lib/format'
 import { BOARD_LABEL, FIELD_OPTIONS, type Post } from '../lib/types'
 import { Avatar, Button, Empty, ErrorText, Tag, useAsync } from '../components/ui'
@@ -31,6 +32,9 @@ export function Home() {
   const next = upcoming.data?.[0]
   const going = next?.event_rsvps?.filter((r) => r.status === 'yes').length ?? 0
   const mustSee = (latest.data ?? []).filter(isMustSee).slice(0, 3)
+  // 숫자는 안 읽은 글만 세요. 내가 쓴 글은 읽은 것으로 봐요. 다 읽어도 글 목록은 그대로 둬요.
+  const [read] = useState(() => readPosts(me.id))
+  const unread = mustSee.filter((p) => p.author_id !== me.id && !read.has(p.id)).length
   // 새 소식은 꼭 볼 소식에 나온 글도 빼지 않아요. 빼면 글이 있는데도 목록이 비어 보여요. (목록은 고정 글이 먼저라 최신순으로 다시 놓아요)
   const news = [...(latest.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
 
@@ -44,7 +48,7 @@ export function Home() {
       {/* ① 꼭 볼 소식 */}
       {mustSee.length > 0 && (
         <section aria-labelledby="must-see" className="lg:col-span-3 rounded-[16px] bg-peach border border-coral-line px-4 md:px-5 py-2 flex flex-col md:flex-row md:items-center gap-x-6">
-          <h2 id="must-see" className="m-0 py-2 font-sans text-[15px] font-bold text-coral-ink shrink-0">꼭 볼 소식 {mustSee.length}</h2>
+          <h2 id="must-see" className={`m-0 py-2 font-sans text-[15px] font-bold shrink-0 ${unread > 0 ? 'text-coral-ink' : 'text-ink'}`}>꼭 볼 소식{unread > 0 && <> <span className="sr-only">안 읽은 글 </span>{unread}</>}</h2>
           <ul className="m-0 p-0 list-none flex flex-col md:flex-row md:flex-wrap gap-x-6 min-w-0">
             {mustSee.map((p) => (
               <li key={p.id} className="min-w-0">
