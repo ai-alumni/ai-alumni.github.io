@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { admin, groups, members, posts, storage } from '../lib/api'
 import { useMe } from '../lib/session'
 import { markRead } from '../lib/readPosts'
+import { useUnsaved } from '../lib/useUnsaved'
 import { fmtAgo } from '../lib/format'
 import { BOARD_LABEL, type DirectoryEntry } from '../lib/types'
 import { RichText } from '../components/RichText'
@@ -27,6 +28,7 @@ export function PostDetail() {
   const [done, setDone] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const release = useUnsaved(Boolean(body.trim()))   // 쓰던 댓글
 
   useEffect(() => {
     const ids = [post.data?.author_id ?? null, ...(comments.data ?? []).map((c) => c.author_id)]
@@ -83,7 +85,7 @@ export function PostDetail() {
         )}
         <div className="flex flex-wrap gap-2 mt-6">
           {canEdit && <Link to={`/posts/${p.id}/edit`} className="no-underline"><Button variant="outline" size="sm">수정</Button></Link>}
-          {canDelete && <Button variant="outline" size="sm" onClick={() => act(async () => { if (confirmDelete()) { await posts.remove(p); nav(home, { replace: true }) } })}>삭제</Button>}
+          {canDelete && <Button variant="outline" size="sm" onClick={() => act(async () => { if (confirmDelete()) { await posts.remove(p); release(); nav(home, { replace: true }) } })}>삭제</Button>}
           {p.hidden && me.role === 'admin' && <Button variant="outline" size="sm" onClick={() => act(async () => { await admin.unhide('post', p.id); post.reload() })}>다시 보이기</Button>}
           {!canEdit && <Button variant="ghost" size="sm" onClick={() => setReport({ type: 'post', id: p.id })}>신고</Button>}
         </div>
