@@ -6,6 +6,8 @@ delete from public.officers;
 insert into public.officers (roster_id, position) select id, '회장' from public.roster where name = '사기회장';
 \i ../migrations/0018_officer_history.sql
 \i ../migrations/0018_officer_history.sql
+\i ../migrations/0019_officer_operations.sql
+\i ../migrations/0019_officer_operations.sql
 select pg_temp.check((select array_agg(cohort || coalesce(label, '') || is_current order by cohort) from public.officer_terms) = '{1false,2false,3false,4제4대true}', '지금 회장단이 옮겨지고 1~3기 자리가 생김');
 select pg_temp.check((select count(*) from public.officers o join public.officer_terms t on t.id = o.term_id and t.is_current) = 1, '지금 임원이 옮겨짐');
 set role authenticated;
@@ -27,6 +29,9 @@ insert into public.officers (term_id, name, position, section) select id, '명�
 select pg_temp.expect_error($$insert into public.officers (term_id, name, roster_id, position) select t.id, '둘다', r.id, '감사' from public.officer_terms t, public.roster r where t.is_current and r.name = '오기회장'$$, '명단과 이름을 함께 넣기');
 select pg_temp.expect_error($$insert into public.officers (term_id, name, position, section) select id, '잘못', '감사', '없는구분' from public.officer_terms where is_current$$, '없는 구분');
 select pg_temp.check((select section from public.officer_list() where name = '명단밖회장') = '고문' and (select section from public.officer_list() where name = '사기회장') = '회장단', '구분은 적은 대로, 적지 않으면 회장단');
+insert into public.officers (term_id, name, position, section) select id, '운영이사님', '운영이사', '운영부' from public.officer_terms where is_current;
+select pg_temp.check((select section from public.officer_list() where name = '운영이사님') = '운영부', '운영부 구분');
+delete from public.officers where name = '운영이사님';
 select pg_temp.expect_error($$insert into public.officers (name, position) values ('기없음', '감사')$$, '기 없이 넣기');
 
 select pg_temp.as_user('00000000-0000-0000-0000-000000000171');
