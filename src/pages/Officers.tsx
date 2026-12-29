@@ -61,6 +61,7 @@ export function Officers() {
                   <li key={o.id} className="min-h-11 flex items-center gap-3">
                     <span className="w-24 shrink-0 text-sm text-muted">{o.position}</span>
                     {o.member_id ? <Link to={`/members/${o.member_id}`} className="font-bold min-h-11 inline-flex items-center">{o.name}</Link> : <span className="font-bold">{o.name}</span>}
+                    <span className="text-sm text-muted">{fmtPrograms(o.programs, o.cohort)}</span>
                   </li>
                 ))}
               </ul>
