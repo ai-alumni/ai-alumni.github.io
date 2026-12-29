@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.6', date: '2026-12-29', changes: [
+    '아이폰 사진 앱에서 복사한 사진을 붙여넣으면 복사한 사진이 없다고 나오던 문제 고침',
+  ] },
   { version: '2.5', date: '2026-12-29', changes: [
     '글쓰기와 내 프로필에서 복사한 사진을 붙여넣을 수 있음 (컴퓨터는 Ctrl+V나 ⌘V, 휴대폰은 붙여넣기 버튼)',
   ] },

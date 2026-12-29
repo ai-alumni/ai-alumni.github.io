@@ -5,8 +5,18 @@ async function load(file: File): Promise<ImageBitmap> {
   if (!file.type.startsWith('image/')) throw new Error('사진 파일만 올릴 수 있어요')
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch { /* 아래 방법으로 한 번 더 열어 봐요 */ }
+  const url = URL.createObjectURL(file)
+  try {
+    // 아이폰의 HEIC 처럼 <img> 로만 열리는 형식이 있어요.
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    return await createImageBitmap(img)
   } catch {
     throw new Error('이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요')
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }
 
