@@ -28,7 +28,7 @@
 | `supabase/migrations/0012_withdraw.sql` | 탈퇴 뒤 남는 정보, 정보 삭제 요청, 관리자의 명단 삭제 |
 | `supabase/migrations/0013_group_close.sql` | 소모임 닫기(모임장·관리자), 다시 열기와 완전 삭제(관리자) |
 | `supabase/migrations/0014_roster_cohort.sql` | 명단에 있는 동문은 명단의 기수로만 승인 |
-| `supabase/migrations/0015_same_person.sql` | 이중 가입 막기: 같은 이름의 회원 확인, 새 계정으로 옮기기, 가린 명단 이메일 |
+| `supabase/migrations/0015_same_person.sql` | 전화번호로 본인 확인과 자동 승인, 이중 가입 막기, 명단 한꺼번에 채우기 |
 | `src/lib/legal.ts` | 약관 버전, 운영 주체, 보호책임자, 연락 이메일 |
 | `src/lib/releases.ts` | 화면에 보이는 사이트 버전과 고친 내역. 동문이 느낄 수 있는 수정을 배포할 때만, 같은 PR 에서 맨 위에 한 칸(예: 1.4 → 1.5)을 더해요 |
 | `supabase/functions/send-roster-code/` | 명단 이메일로 인증 코드를 보내는 함수 |

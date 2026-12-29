@@ -1,13 +1,101 @@
 -- =====================================================================
--- 0015 한 사람이 두 번 가입하는 일 막기 (2026-12-28)
+-- 0015 전화번호로 본인 확인, 한 사람이 두 번 가입하는 일 막기 (2026-12-29)
+-- - 명단에 전화번호를 두고, 가입하는 분이 이름과 전체 번호를 맞게 넣으면 관리자 없이 바로 승인해요.
+--   기수를 잘못 골라도 명단의 기수로 바로잡아요. 문자는 보내지 않아요.
+-- - 전화번호 하나에 명단 한 줄, 명단 한 줄에 계정 하나예요. 이미 가입한 번호면 가입한 이메일을 가려서 알려 줘요.
+-- - 틀린 번호는 한 계정이 하루 5번, 같은 이름으로는 모두 합쳐 하루 10번까지만 넣을 수 있어요.
+-- - 관리자는 이름, 기수, 전화번호를 한꺼번에 붙여 넣어 명단을 채울 수 있어요.
 -- - 승인할 때 같은 이름의 회원이 이미 있으면, 관리자가 "다른 분"이라고 확인해야 승인돼요.
 --   (0014 는 아직 아무도 연결하지 않은 명단만 봐서, 이미 가입한 분의 두 번째 계정을 놓쳤어요)
 -- - 같은 분이 새 계정을 쓰려면 관리자가 명단 연결을 새 계정으로 옮기고, 기존 계정은 탈퇴 상태로 바꿔요.
 -- - 명단 없이 만든 초대 코드도 같은 이름의 회원이 있으면 바로 승인하지 않고 관리자 확인으로 넘겨요.
--- - 가입 화면에서 코드를 보내기 전에 명단 이메일을 가려서 보여 줘요. 한 사람이 하루에 5명까지만 볼 수 있어요.
+-- - 가입 화면에서 명단의 전화번호와 이메일을 가려서 보여 줘요. 한 사람이 하루에 5명까지만 볼 수 있어요.
 -- - 코드를 보낼 수 없는 이유(명단에 없음, 이메일 없음, 이미 가입함)는 가입하는 사람에게 알리지 않아요.
 -- 0014 뒤에, 새 화면을 배포하기 전에 SQL Editor 에서 한 번 실행하세요. 여러 번 실행해도 괜찮아요.
 -- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 명단 전화번호 (숫자만, 휴대전화만). 관리자만 볼 수 있어요.
+-- ---------------------------------------------------------------------
+create or replace function public._norm_phone(p text) returns text
+language sql immutable set search_path = public as $$
+  select case when d ~ '^(010[0-9]{8}|01[16789][0-9]{7,8})$' then d end
+    from (select regexp_replace(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), '^(82)?0?1', '01') as d) x;
+$$;
+
+alter table public.roster add column if not exists phone text;
+alter table public.roster drop constraint if exists roster_phone_check;
+alter table public.roster add constraint roster_phone_check check (phone is null or phone = public._norm_phone(phone));
+create unique index if not exists roster_phone_uniq on public.roster (phone) where phone is not null;
+
+-- 자기소개 자료의 번호로 채워요. 두 줄에 같은 번호가 있으면 어느 쪽도 채우지 않아요(명단 화면에 비어 보여요).
+update public.roster r set phone = x.phone
+  from (select min(pf.roster_id) as roster_id, public._norm_phone(pf.phone) as phone
+          from public.roster_prefill pf where public._norm_phone(pf.phone) is not null
+         group by 2 having count(*) = 1) x
+ where r.id = x.roster_id and r.phone is null and r.withdrawn_at is null
+   and not exists (select 1 from public.roster o where o.phone = x.phone);
+
+-- 앞으로 넣는 자기소개 자료의 번호도 명단이 비어 있으면 채워요.
+create or replace function public.roster_phone_from_prefill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.roster r set phone = public._norm_phone(new.phone)
+   where r.id = new.roster_id and r.phone is null and public._norm_phone(new.phone) is not null
+     and not exists (select 1 from public.roster o where o.phone = public._norm_phone(new.phone));
+  return null;
+end $$;
+drop trigger if exists roster_prefill_phone on public.roster_prefill;
+create trigger roster_prefill_phone after insert or update of phone on public.roster_prefill
+  for each row execute function public.roster_phone_from_prefill();
+
+-- 탈퇴하면 명단의 전화번호도 지워요. (명단에는 이름, 기수, 과정, 이메일만 남아요)
+create or replace function public.roster_withdrawn_phone() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.withdrawn_at is distinct from old.withdrawn_at and new.withdrawn_at is not null then new.phone := null; end if;
+  return new;
+end $$;
+drop trigger if exists roster_withdrawn_phone on public.roster;
+create trigger roster_withdrawn_phone before update on public.roster
+  for each row execute function public.roster_withdrawn_phone();
+
+-- 관리자: 명단을 한꺼번에 넣거나 채워요. 이름과 기수가 같은 줄이 있으면 적은 이메일·전화번호로 고치고, 없으면 새로 넣어요.
+create or replace function public.admin_import_roster(p_rows jsonb)
+returns table (added int, updated int) language plpgsql security definer set search_path = public as $$
+declare
+  x record;
+  ids bigint[];
+  ph text;
+  em text;
+  other text;
+begin
+  if not public.is_admin() then raise exception '관리자만 할 수 있어요'; end if;
+  added := 0; updated := 0;
+  for x in select * from jsonb_to_recordset(p_rows) as t(name text, cohort smallint, email text, phone text) loop
+    ph := public._norm_phone(x.phone);
+    em := nullif(lower(trim(x.email)), '');
+    if nullif(trim(x.phone), '') is not null and ph is null then raise exception '%님의 전화번호를 확인해 주세요', x.name; end if;
+    select coalesce(array_agg(r.id), '{}') into ids from public.roster r
+     where replace(r.name, ' ', '') = replace(x.name, ' ', '')
+       and (r.cohort = x.cohort or exists (select 1 from public.enrollments e where e.roster_id = r.id and e.cohort = x.cohort));
+    if cardinality(ids) > 1 then raise exception '%기에 %님이 두 명 이상 있어요. 이 줄은 빼고 넣어 주세요', x.cohort, x.name; end if;
+    select r.cohort || '기 ' || r.name into other from public.roster r
+     where (r.phone = ph or lower(r.email) = em) and r.id <> all (ids) limit 1;
+    if other is not null then raise exception '%님의 전화번호나 이메일이 이미 %님 명단에 있어요. 고친 뒤 다시 눌러 주세요. 아직 아무것도 바꾸지 않았어요', x.name, other; end if;
+    if cardinality(ids) = 1 then
+      update public.roster set phone = coalesce(ph, phone), email = coalesce(em, email) where id = ids[1];
+      updated := updated + 1;
+    else
+      insert into public.roster (name, cohort, email, phone) values (trim(x.name), x.cohort, em, ph);
+      added := added + 1;
+    end if;
+  end loop;
+  perform public.log_admin('import_roster', null, jsonb_build_object('added', added, 'updated', updated));
+  return next;
+end $$;
+revoke execute on function public.admin_import_roster(jsonb) from public, anon;
+grant execute on function public.admin_import_roster(jsonb) to authenticated;
 
 -- 같은 이름으로 이미 가입한 다른 계정 (띄어쓰기는 무시).
 -- 승인·정지된 회원과, 상태가 무엇이든 명단을 차지하고 있는 회원을 봐요.
@@ -125,10 +213,55 @@ revoke execute on function public.admin_move_account(uuid, uuid, bigint) from pu
 grant execute on function public.admin_move_account(uuid, uuid, bigint) to authenticated;
 
 -- ---------------------------------------------------------------------
--- 명단 이메일 찾기: 가린 주소 보여 주기와 코드 보내기가 같이 써요.
--- 서로 다른 이름·기수로 하루 5명까지만 찾아 줘요. 넘으면 명단에 없는 것과 똑같이 답해요.
+-- 전화번호로 확인: 이름과 전체 번호가 명단과 맞으면 바로 승인해요. 기수는 명단대로 정해져요.
+-- result: approved(승인), taken(이미 가입한 번호, email 은 가린 가입 이메일), no(맞지 않음), locked(횟수 넘음)
 -- ---------------------------------------------------------------------
-create or replace function public._roster_email_line(p_member uuid, p_name text, p_cohort smallint) returns bigint
+create or replace function public._mask_email(p text) returns text
+language sql immutable set search_path = public as $$
+  select left(p, 1) || '***@' || split_part(p, '@', 2);
+$$;
+
+create or replace function public.verify_roster_phone(p_phone text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  m public.members%rowtype;
+  r public.roster%rowtype;
+  nm text;
+  ph text := public._norm_phone(p_phone);
+  key text;
+begin
+  select * into m from public.members where id = auth.uid() for update;
+  if not found or m.status <> 'pending' or m.consent_at is null then
+    raise exception '지금은 전화번호로 확인할 수 없어요. 관리자에게 문의해 주세요';
+  end if;
+  if ph is null then raise exception '휴대전화 번호를 숫자로 다시 확인해 주세요'; end if;
+  nm := replace(m.name, ' ', '');
+  -- 관리 기록에 이름이나 번호를 남기지 않으려고 이름은 해시로만 적어요.
+  key := left(encode(digest(nm, 'sha256'), 'hex'), 16);
+  perform pg_advisory_xact_lock(hashtext('verify_phone:' || key));
+  if (select count(*) from public.admin_logs where actor_id = m.id and action = 'phone_fail' and created_at > now() - interval '1 day') >= 5
+     or (select count(*) from public.admin_logs where target = key and action = 'phone_fail' and created_at > now() - interval '1 day') >= 10 then
+    return jsonb_build_object('result', 'locked');
+  end if;
+  select * into r from public.roster where phone = ph and replace(name, ' ', '') = nm;
+  if found and r.claimed_by is null then
+    perform public._approve_with_roster(m.id, r.id, 'phone');
+    return jsonb_build_object('result', 'approved');
+  end if;
+  insert into public.admin_logs (actor_id, action, target) values (m.id, 'phone_fail', key);
+  if r.id is not null then
+    return jsonb_build_object('result', 'taken', 'email', (select public._mask_email(u.email) from auth.users u where u.id = r.claimed_by));
+  end if;
+  return jsonb_build_object('result', 'no');
+end $$;
+revoke execute on function public.verify_roster_phone(text) from public, anon;
+grant execute on function public.verify_roster_phone(text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 이름·기수로 명단 찾기: 가린 번호·이메일 보여 주기와 코드 보내기가 같이 써요.
+-- 서로 다른 명단 줄로 하루 5명까지만 찾아 줘요. 넘으면 명단에 없는 것과 똑같이 답해요.
+-- ---------------------------------------------------------------------
+create or replace function public._signup_roster_line(p_member uuid, p_name text, p_cohort smallint) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare
   rid bigint;
@@ -138,32 +271,34 @@ begin
   select ro.id into rid from public.roster ro
    where (ro.cohort = p_cohort or exists (select 1 from public.enrollments e where e.roster_id = ro.id and e.cohort = p_cohort))
      and replace(ro.name, ' ', '') = replace(trim(p_name), ' ', '')
-     and ro.claimed_by is null and ro.email is not null
+     and ro.claimed_by is null and (ro.email is not null or ro.phone is not null)
    order by ro.id limit 1;
   if rid is null then return null; end if;
-  if not exists (select 1 from public.admin_logs where actor_id = p_member and action = 'roster_email_lookup'
+  if not exists (select 1 from public.admin_logs where actor_id = p_member and action = 'roster_lookup'
                     and target = rid::text and created_at > now() - interval '1 day') then
-    if (select count(*) from public.admin_logs where actor_id = p_member and action = 'roster_email_lookup'
+    if (select count(*) from public.admin_logs where actor_id = p_member and action = 'roster_lookup'
            and created_at > now() - interval '1 day') >= 5 then return null; end if;
-    insert into public.admin_logs (actor_id, action, target) values (p_member, 'roster_email_lookup', rid::text);
+    insert into public.admin_logs (actor_id, action, target) values (p_member, 'roster_lookup', rid::text);
   end if;
   return rid;
 end $$;
-revoke execute on function public._roster_email_line(uuid, text, smallint) from public, anon, authenticated;
+revoke execute on function public._signup_roster_line(uuid, text, smallint) from public, anon, authenticated;
 
--- 가입 화면: 내가 적은 이름·기수의 명단 이메일을 가려서 (예: y***@naver.com). 보낼 수 없으면 null 이에요.
-create or replace function public.signup_email_hint() returns text
+-- 가입 화면: 내가 적은 이름·기수의 명단 번호와 이메일을 가려서 (예: 010-****-**09, y***@naver.com). 없으면 null 이에요.
+create or replace function public.signup_hint() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   m public.members%rowtype;
+  r public.roster%rowtype;
 begin
   select * into m from public.members where id = auth.uid();
-  if not found or m.consent_at is null then return null; end if;
-  return (select left(r.email, 1) || '***@' || split_part(r.email, '@', 2) from public.roster r
-           where r.id = public._roster_email_line(m.id, m.name, m.cohort));
+  if found and m.consent_at is not null then
+    select * into r from public.roster where id = public._signup_roster_line(m.id, m.name, m.cohort);
+  end if;
+  return jsonb_build_object('phone', left(r.phone, 3) || '-****-**' || right(r.phone, 2), 'email', public._mask_email(r.email));
 end $$;
-revoke execute on function public.signup_email_hint() from public, anon;
-grant execute on function public.signup_email_hint() to authenticated;
+revoke execute on function public.signup_hint() from public, anon;
+grant execute on function public.signup_hint() to authenticated;
 
 create or replace function public.issue_roster_code(p_member uuid, p_name text, p_cohort smallint)
 returns table (code text, email text)
@@ -177,9 +312,9 @@ begin
    where vc.member_id = p_member and vc.created_at > now() - interval '1 hour';
   if recent >= 5 then raise exception '코드를 너무 많이 요청했어요. 1시간 뒤에 다시 시도해 주세요'; end if;
 
-  select * into r from public.roster ro where ro.id = public._roster_email_line(p_member, p_name, p_cohort);
+  select * into r from public.roster ro where ro.id = public._signup_roster_line(p_member, p_name, p_cohort) and ro.email is not null;
   if not found then
-    raise exception '코드를 보낼 수 없어요. 전에 가입했다면 그때 쓴 이메일로 로그인해 보세요. 아니면 초대 코드나 관리자 승인을 이용해 주세요';
+    raise exception '코드를 보낼 수 없어요. 전에 가입했다면 그때 쓴 이메일로 로그인해 보세요. 아니면 다른 방법으로 확인해 주세요';
   end if;
 
   c := lpad((floor(random() * 1000000))::int::text, 6, '0');
@@ -262,3 +397,7 @@ begin
   end if;
   return new;
 end $$;
+
+-- 처리방침에 전화번호로 본인을 확인한다는 내용을 더했으므로 버전을 올립니다. src/lib/legal.ts 의 TERMS_VERSION 과 같아야 해요.
+create or replace function public.current_terms_version() returns text
+language sql immutable as $$ select '2026-12-29.1'::text $$;
