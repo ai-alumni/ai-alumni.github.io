@@ -238,6 +238,28 @@ update public.members
 - 이름을 다르게 적은 분(영문 이름, 개명, 오타)은 찾지 못해요.
 - 가입 화면에서는 명단의 번호와 이메일을 가려서(예: 010-****-**09, y***@naver.com) 보여 줘요. 한 계정이 하루에 다섯 분까지만 볼 수 있어요.
 
+### 문자 인증 켜기 (0016)
+
+전화번호로 가입할 때 그 번호로 6자리 인증번호를 보내요. 남의 이름과 번호를 아는 것만으로는 가입할 수 없게 돼요. 문자는 구글 Firebase 가 보내고, 한국은 건당 0.01달러에 하루 10건까지 무료예요([요금](https://cloud.google.com/identity-platform/pricing)).
+
+1. `supabase/migrations/0016_phone_sms.sql` 을 SQL Editor 에서 한 번 실행합니다. **새 화면을 배포하기 전에 먼저** 실행해 주세요. 실행만으로는 가입 방법이 달라지지 않아요.
+2. `supabase/functions/verify-phone-code/index.ts` 를 이름 `verify-phone-code` 로 배포합니다(4번과 같은 방법, 비밀값은 필요 없어요).
+3. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트를 만들고(Google 애널리틱스는 끄기), 요금제를 **Blaze** 로 바꿔 결제 카드를 등록합니다. 문자는 이 요금제에서만 보낼 수 있어요. 예산 알림도 켜 주세요(알림만 오고 자동으로 멈추지는 않아요).
+4. **Authentication → Sign-in method** 에서 **전화(Phone)** 를 켭니다.
+5. **Authentication → Settings** 에서 **SMS region policy** 를 **Allow**, **South Korea** 하나로 하고, **Authorized domains** 에 `ai-alumni.github.io` 를 넣습니다.
+6. **프로젝트 설정 → 일반 → 내 앱** 에서 웹 앱을 추가하고, 나오는 `apiKey`, `authDomain`, `projectId` 를 아래에 넣어 SQL Editor 에서 실행합니다. 실행하는 순간 문자 인증이 켜져요. `apiKey` 는 웹 화면에 쓰이는 공개 값이지 비밀번호가 아니지만, 저장소에는 적지 마세요. 서비스 계정 키(JSON 파일)는 필요 없으니 만들지 마세요.
+
+```sql
+insert into public.app_config (key, value)
+values ('phone_sms', '{"apiKey":"여기", "authDomain":"여기", "projectId":"여기"}')
+on conflict (key) do update set value = excluded.value;
+```
+
+- 끄기: `delete from public.app_config where key = 'phone_sms';` 를 실행하면 전화번호만 맞으면 가입되는 방식(0015)으로 돌아가요.
+- 문자는 이름과 번호가 명단과 맞을 때만 보내고, 하루에 한 계정 5번, 같은 분 5번, 사이트 전체 100번까지예요. 구글도 번호 하나에 4시간 동안 5번까지만 보내요.
+- 이 한도는 우리 가입 화면의 한도예요. 공개된 `apiKey` 로 누가 구글에 직접 요청하는 것은 구글의 로봇 확인, 5번의 설정, 구글의 하루 3,000건 한도가 막아요.
+- 문자로 확인한 분은 확인 방법이 `phone_sms` 로 남고, **관리자 → 가입 승인**의 "전화번호로 가입한 분"에는 나오지 않아요.
+
 ## 7-1. 교수진 올리기
 
 **관리자 → 교수진 → 교수진 추가**에서 이름, 직위, 연구실, 연구 분야, 소개, 이메일, 홈페이지, 사진을 넣고 **동의 메일 보내기**를 눌러요. 교수님은 로그인하지 않고 메일 링크에서 게시될 내용을 확인한 뒤 동의, 거절, 나중에 철회를 할 수 있어요. 동의하신 교수님만 승인된 동문에게 **동문 찾기 → 교수진** 탭에서 보여요. 동의 뒤 내용을 고치면 다시 동의 메일을 보내야 해요.

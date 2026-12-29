@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { auth, signup } from '../lib/api'
 import { useSession } from '../lib/session'
-import { COHORTS, type ConsentChoice, type Degree, type SignupHint } from '../lib/types'
+import { COHORTS, type ConsentChoice, type Degree, type PhoneCheck, type SignupHint } from '../lib/types'
+import { sendSms } from '../lib/phoneSms'
 import { NO_CONSENT, TERMS_VERSION, requiredOk } from '../lib/legal'
 import { ConsentForm } from '../components/ConsentForm'
 import { Button, Card, ErrorText, Field, Input, Segmented, Select, Textarea } from '../components/ui'
 
-type Method = 'choose' | 'code' | 'invite' | 'manual'
+type Method = 'choose' | 'sms' | 'code' | 'invite' | 'manual'
 
 function Steps({ step }: { step: number }) {
   return (
@@ -30,6 +31,8 @@ export function Onboarding() {
   const [editing, setEditing] = useState(false)   // 이름·기수를 잘못 적어 다시 고치는 중
   const [hint, setHint] = useState<SignupHint | null>(null)   // null: 아직 확인 전
   const [phone, setPhone] = useState('')
+  const [smsOn, setSmsOn] = useState(false)
+  const [confirmSms, setConfirmSms] = useState<Awaited<ReturnType<typeof sendSms>> | null>(null)   // 보낸 문자의 인증번호를 확인하는 함수
   const [taken, setTaken] = useState<string | null>(null)   // 이미 가입한 계정의 가린 이메일
   const [code, setCode] = useState('')
   const [note, setNote] = useState(member?.request_note ?? '')
@@ -59,13 +62,28 @@ export function Onboarding() {
     if (!choosing) return
     let on = true
     setHint(null)
-    signup.hint().then((h) => { if (on) setHint(h) }).catch((e) => { if (on) { setHint({ phone: null, email: null }); setError(e) } })
+    Promise.all([signup.hint(), signup.smsOn()]).then(([h, s]) => { if (on) { setSmsOn(s); setHint(h) } }).catch((e) => { if (on) { setHint({ phone: null, email: null }); setError(e) } })
     return () => { on = false }
   }, [choosing, member?.name, member?.cohort])
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null); setInfo(null)
     try { await fn() } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+
+  const phoneResult = async (r: PhoneCheck) => {
+    if (r.result === 'approved') return refresh()
+    if (r.result === 'taken') { setMethod('choose'); return setTaken(r.email ?? '다른 이메일') }
+    throw new Error(r.result === 'locked'
+      ? '오늘은 더 확인할 수 없어요. 내일 다시 하거나 다른 방법을 이용해 주세요'
+      : '이름과 전화번호가 명단과 맞지 않아요. 이름과 번호를 다시 확인해 주세요. 하루에 5번까지 넣을 수 있어요')
+  }
+  /** 번호가 명단과 맞으면 바로 가입되거나, 문자 인증이 켜져 있으면 인증번호를 보내요. */
+  const checkPhone = async () => {
+    const r = await signup.verifyPhone(phone)
+    if (r.result !== 'sms') return phoneResult(r)
+    const confirm = await sendSms(r.config, r.to)
+    setConfirmSms(() => confirm); setCode(''); setMethod('sms')
   }
 
   const shell = (step: number, body: React.ReactNode, errorBelow = true) => (
@@ -168,21 +186,15 @@ export function Onboarding() {
         {!hint ? <p className="m-0 text-sm text-muted">명단을 확인하고 있어요…</p> : (
           <form className="flex flex-col gap-3" onSubmit={(e) => {
             e.preventDefault()
-            run(async () => {
-              const r = await signup.verifyPhone(phone)
-              if (r.result === 'approved') return refresh()
-              if (r.result === 'taken') return setTaken(r.email ?? '다른 이메일')
-              throw new Error(r.result === 'locked'
-                ? '오늘은 더 확인할 수 없어요. 내일 다시 하거나 아래 다른 방법을 이용해 주세요'
-                : '이름과 전화번호가 명단과 맞지 않아요. 이름과 번호를 다시 확인해 주세요. 하루에 5번까지 넣을 수 있어요')
-            })
+            run(checkPhone)
           }}>
             {hint.phone && <p className="m-0 text-[15px]">명단에 등록된 번호는 <b className="whitespace-nowrap">{hint.phone}</b>이에요. 전체 번호를 넣어 주세요.</p>}
             <Field label="휴대전화 번호" hint="번호가 바뀌었다면 재학 때 쓰던 번호를 넣어 보세요.">
               <Input type="tel" inputMode="tel" autoComplete="tel-national" required value={phone} placeholder="010-0000-0000" maxLength={20} onChange={(e) => setPhone(e.target.value)} />
             </Field>
+            {smsOn && <p className="m-0 text-[13px] text-muted leading-relaxed">인증 문자는 구글(미국)을 거쳐 보내요. 누르면 이 번호가 문자를 보내는 데 쓰이고, 확인이 끝나면 지워 달라고 구글에 요청해요. 원하지 않으면 아래 다른 방법을 이용해 주세요.</p>}
             <ErrorText error={error} />
-            <Button size="lg" disabled={busy || phone.replace(/\D/g, '').length < 10}>확인하고 가입하기</Button>
+            <Button size="lg" disabled={busy || phone.replace(/\D/g, '').length < 10}>{smsOn ? '인증번호 받기' : '확인하고 가입하기'}</Button>
           </form>
         )}
         {hint?.email && (
@@ -202,6 +214,25 @@ export function Onboarding() {
           </div>
         </Card>
       </>
+    ), false)
+  }
+
+  if (method === 'sms' && confirmSms) {
+    return shell(2, (
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); run(async () => phoneResult(await confirmSms(code, signup.verifyPhoneToken))) }}>
+        <h1 className="m-0 font-display font-bold text-[28px] leading-snug">문자로 받은 번호를<br />입력해 주세요</h1>
+        <p className="m-0 text-[15px] text-muted"><b className="whitespace-nowrap">{phone}</b> 번호로 6자리 인증번호를 보냈어요.</p>
+        <Field label="인증번호">
+          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="text-center text-2xl tracking-[0.5em]" />
+        </Field>
+        <ErrorText error={error} />
+        <Button size="lg" disabled={busy || code.length !== 6}>확인하고 가입하기</Button>
+        <div className="flex justify-between text-sm">
+          <button type="button" className="cursor-pointer text-muted" onClick={() => { setMethod('choose'); setCode(''); setError(null) }}>← 번호 고치기, 다른 방법</button>
+          <button type="button" className="cursor-pointer text-clay-dark" disabled={busy} onClick={() => run(async () => { await checkPhone(); setInfo('인증번호를 다시 보냈어요') })}>문자 다시 받기</button>
+        </div>
+      </form>
     ), false)
   }
 

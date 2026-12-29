@@ -531,7 +531,7 @@ function UsageView() {
 }
 
 const ACTION: Record<string, string> = {
-  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', roster_lookup: '가입 때 명단 확인', phone_fail: '가입 때 전화번호 틀림', import_roster: '명단 넣기', move_account: '새 계정으로 옮기기', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
+  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', roster_lookup: '가입 때 명단 확인', phone_fail: '가입 때 전화번호 틀림', phone_sms: '가입 인증 문자 보냄', import_roster: '명단 넣기', move_account: '새 계정으로 옮기기', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
   dismiss_report: '신고 기각', unhide_content: '숨긴 내용 다시 보이기', set_group_status: '소모임 상태 변경', close_group: '소모임 닫기', delete_group: '소모임 삭제', withdraw: '회원 탈퇴', remove_roster: '명단에서 삭제', faculty_consent_request: '교수님 동의 메일', faculty_consent_agreed: '교수님 동의', faculty_consent_declined: '교수님 거절', faculty_consent_withdrawn: '교수님 동의 철회',
 }
 

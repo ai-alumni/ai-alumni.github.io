@@ -6,7 +6,7 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import type {
   AdminLog, Board, ConsentChoice, ConsentRecord, Faculty, FacultyConsentStatus, FacultyConsentView, FacultyInput, CalendarEvent, Comment, DirectoryEntry, Group, GroupContents, GroupInvite, GroupMember, Invite,
-  Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, SignupDuplicate, SignupHint, Usage,
+  Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, PhoneSms, SignupDuplicate, SignupHint, Usage,
   Degree, Enrollment, Program,
 } from './types'
 import { koError } from './errors'
@@ -78,6 +78,20 @@ export const auth = {
 // ---------------------------------------------------------------------
 // 가입과 본인 확인
 // ---------------------------------------------------------------------
+/** 서버 함수를 부르고, 실패하면 함수가 보낸 안내 문구로 알려요. */
+async function invoke<T>(fn: string, body: object): Promise<T> {
+  const { data, error } = await sb.functions.invoke(fn, { body })
+  if (error) {
+    let msg = koError(error)
+    try {
+      const res = await (error as { context?: Response }).context?.json()
+      if (res?.error) msg = res.error
+    } catch { /* 본문 없음 */ }
+    throw new Error(msg)
+  }
+  return data as T
+}
+
 export const signup = {
   async bootstrap(): Promise<Member> {
     return check(await sb.rpc('bootstrap_member')) as Member
@@ -97,22 +111,21 @@ export const signup = {
   async hint(): Promise<SignupHint> {
     return check(await sb.rpc('signup_hint')) as SignupHint
   },
-  /** 이름과 전체 번호가 명단과 맞으면 바로 승인돼요. */
-  async verifyPhone(phone: string): Promise<PhoneCheck> {
-    return check(await sb.rpc('verify_roster_phone', { p_phone: phone })) as PhoneCheck
+  /** 문자 인증이 켜져 있는지 */
+  async smsOn(): Promise<boolean> {
+    return check(await sb.rpc('phone_sms_on')) as boolean
+  },
+  /** 이름과 전체 번호가 명단과 맞으면 바로 승인되고, 문자 인증이 켜져 있으면 sms 가 와요. */
+  async verifyPhone(phone: string): Promise<PhoneCheck | PhoneSms> {
+    return check(await sb.rpc('verify_roster_phone', { p_phone: phone })) as PhoneCheck | PhoneSms
+  },
+  /** 문자로 번호를 확인했다는 구글의 확인서를 서버가 검사하고 승인해요. */
+  async verifyPhoneToken(token: string): Promise<PhoneCheck> {
+    return invoke<PhoneCheck>('verify-phone-code', { token })
   },
   /** 명단 이메일로 6자리 코드를 보냅니다. 가려진 이메일 주소를 돌려줍니다. */
   async sendRosterCode(name: string, cohort: number): Promise<string> {
-    const { data, error } = await sb.functions.invoke('send-roster-code', { body: { name, cohort } })
-    if (error) {
-      let msg = koError(error)
-      try {
-        const body = await (error as { context?: Response }).context?.json()
-        if (body?.error) msg = body.error
-      } catch { /* 본문 없음 */ }
-      throw new Error(msg)
-    }
-    return (data as { masked: string }).masked
+    return (await invoke<{ masked: string }>('send-roster-code', { name, cohort })).masked
   },
   async verifyRosterCode(code: string): Promise<boolean> {
     return check(await sb.rpc('verify_roster_code', { p_code: code })) as boolean
