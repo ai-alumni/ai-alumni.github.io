@@ -2,32 +2,43 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { officers } from '../lib/api'
 import { fmtPrograms } from '../lib/format'
+import type { Officer, OfficerTerm } from '../lib/types'
 import { DirectoryTabs } from '../components/DirectoryTabs'
-import { Avatar, Empty, ErrorText, PageTitle, Spinner, useAsync } from '../components/ui'
+import { Avatar, Card, Empty, ErrorText, PageTitle, Spinner, useAsync } from '../components/ui'
 
-/** 총동문회 회장단. 관리자 → 회장단에서 고쳐요. */
+/** 석사 2기·박사 4기처럼 여러 기수면 그 회장단을 맡은 기수만 보여요. */
+function programsIn(o: Officer, t: OfficerTerm) {
+  const own = o.programs.filter((p) => p.cohort === t.cohort)
+  return fmtPrograms(own.length ? own : o.programs, o.cohort)
+}
+
+/** 총동문회 회장단과 지난 회장단. 관리자 → 회장단에서 고쳐요. */
 export function Officers() {
   const { data, loading, error } = useAsync(async () => {
-    const [term, list] = await Promise.all([officers.term(), officers.list()])
-    return { term, list: list.filter((o) => o.visible) }
+    const [terms, all] = await Promise.all([officers.terms(), officers.list()])
+    const list = all.filter((o) => o.visible)
+    const of = (t: OfficerTerm) => ({ t, list: list.filter((o) => o.term_id === t.id) })
+    return {
+      now: terms.filter((t) => t.is_current).map(of)[0],
+      past: terms.filter((t) => !t.is_current).map(of).filter((x) => x.list.length > 0),   // 사람을 넣기 전인 기는 숨겨요
+    }
   }, [])
+  const now = data?.now
   return (
     <div className="flex flex-col gap-5">
       <DirectoryTabs />
-      <PageTitle sub={data && [data.term.label, `${data.term.cohort}기가 맡고 있어요`].filter(Boolean).join(' · ')}>총동문회 회장단</PageTitle>
+      <PageTitle sub={now && [now.t.label, `${now.t.cohort}기가 맡고 있어요`].filter(Boolean).join(' · ')}>총동문회 회장단</PageTitle>
       <ErrorText error={error} />
-      {loading ? <Spinner /> : !data ? null : data.list.length === 0 ? <Empty>회장단 명단을 준비하고 있어요.</Empty> : (
+      {loading ? <Spinner /> : !data ? null : !now?.list.length ? <Empty>회장단 명단을 준비하고 있어요.</Empty> : (
         <ul className="m-0 p-0 list-none grid gap-3 md:grid-cols-2">
-          {data.list.map((o) => {
-            // 석사 2기·박사 4기처럼 여러 기수면 총동문회를 맡은 기수만 보여요.
-            const own = o.programs.filter((p) => p.cohort === data.term.cohort)
+          {now.list.map((o) => {
             const card: ReactNode = (
               <article className={`bg-paper rounded-[16px] p-4 md:p-5 flex items-center gap-4 h-full ${o.member_id ? 'hover:bg-sand transition' : ''}`}>
                 <Avatar name={o.name} path={o.photo_path} size={o.position === '회장' ? 84 : 60} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-bold text-ink-soft">{o.position}</div>
                   <div className={`font-bold ${o.position === '회장' ? 'text-[21px]' : 'text-[17px]'}`}>{o.name}</div>
-                  <div className="text-sm text-muted">{fmtPrograms(own.length ? own : o.programs, o.cohort)}</div>
+                  <div className="text-sm text-muted">{programsIn(o, now.t)}</div>
                 </div>
               </article>
             )
@@ -38,6 +49,24 @@ export function Officers() {
             )
           })}
         </ul>
+      )}
+      {!!data?.past.length && (
+        <section aria-labelledby="past" className="flex flex-col gap-3 mt-4">
+          <h2 id="past" className="m-0 text-[19px]">지난 회장단</h2>
+          {data.past.map(({ t, list }) => (
+            <Card key={t.id}>
+              <h3 className="m-0 text-[17px]">{t.cohort}기 {t.label && <span className="font-sans font-normal text-sm text-muted">{t.label}</span>}</h3>
+              <ul className="m-0 mt-2 p-0 list-none grid gap-x-6 md:grid-cols-2">
+                {list.map((o) => (
+                  <li key={o.id} className="min-h-11 flex items-center gap-3">
+                    <span className="w-24 shrink-0 text-sm text-muted">{o.position}</span>
+                    {o.member_id ? <Link to={`/members/${o.member_id}`} className="font-bold min-h-11 inline-flex items-center">{o.name}</Link> : <span className="font-bold">{o.name}</span>}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </section>
       )}
     </div>
   )

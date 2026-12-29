@@ -31,6 +31,7 @@
 | `supabase/migrations/0015_same_person.sql` | 전화번호로 본인 확인과 자동 승인, 이중 가입 막기, 명단 한꺼번에 채우기 |
 | `supabase/migrations/0016_phone_sms.sql` | 전화번호로 가입할 때 문자 인증 (설정을 넣어야 켜짐) |
 | `supabase/migrations/0017_officers.sql` | 총동문회 회장단 (맡은 기수, 임기, 직책) |
+| `supabase/migrations/0018_officer_history.sql` | 역대 회장단 (기별 기록, 새 회장단 시작) |
 | `src/lib/legal.ts` | 약관 버전, 운영 주체, 보호책임자, 연락 이메일 |
 | `src/lib/releases.ts` | 화면에 보이는 사이트 버전과 고친 내역. 동문이 느낄 수 있는 수정을 배포할 때만, 같은 PR 에서 맨 위에 한 칸(예: 1.4 → 1.5)을 더해요 |
 | `supabase/functions/verify-phone-code/` | 문자 인증번호가 맞는지 검사하고 가입을 승인하는 함수 |
