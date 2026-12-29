@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.4', date: '2026-12-29', changes: [
+    '모임에 참석 여부를 답하면 홈의 다가오는 모임에 내 응답이 보이고, 거기서 바꾸러 갈 수 있음',
+  ] },
   { version: '2.3', date: '2026-12-29', changes: [
     '회장단 탭에서 지난 회장단과 고문, 분과, 기수 대표도 볼 수 있음',
     '개인정보 처리방침에 지난 회장단 기록이 남는다는 내용을 더함',

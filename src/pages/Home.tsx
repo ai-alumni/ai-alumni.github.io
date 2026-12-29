@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { IconSearch } from '@tabler/icons-react'
+import { IconCheck, IconSearch } from '@tabler/icons-react'
 import { events, members, posts } from '../lib/api'
 import { useMe } from '../lib/session'
 import { readPosts } from '../lib/readPosts'
 import { fmtAgo, fmtDate, fmtPrograms, fmtTime } from '../lib/format'
-import { BOARD_LABEL, FIELD_OPTIONS, type Post } from '../lib/types'
+import { BOARD_LABEL, FIELD_OPTIONS, type Post, type RsvpStatus } from '../lib/types'
 import { Avatar, Button, Empty, ErrorText, Tag, useAsync } from '../components/ui'
 import { PasswordForm } from '../components/PasswordForm'
 import { CohortRooms } from '../components/CohortRooms'
@@ -17,6 +17,7 @@ const FAMILY_DAYS = 14
 function isMustSee(p: Post) {
   return p.pinned || (p.board === 'family' && Date.now() - new Date(p.created_at).getTime() < FAMILY_DAYS * 86400000)
 }
+const MY_RSVP: Record<RsvpStatus, string> = { yes: '참석 예정', maybe: '미정', no: '불참' }
 const isNews = (p: Post) => p.board === 'notice' || p.board === 'family'
 
 export function Home() {
@@ -31,6 +32,7 @@ export function Home() {
   const [pwLater, setPwLater] = useState(() => localStorage.getItem('pw-prompt-later') === '1')
   const next = upcoming.data?.[0]
   const going = next?.event_rsvps?.filter((r) => r.status === 'yes').length ?? 0
+  const myRsvp = next?.event_rsvps?.find((r) => r.member_id === me.id)?.status
   const mustSee = (latest.data ?? []).filter(isMustSee).slice(0, 3)
   // 숫자는 안 읽은 글만 세요. 내가 쓴 글은 읽은 것으로 봐요. 다 읽어도 글 목록은 그대로 둬요.
   const [read] = useState(() => readPosts(me.id))
@@ -96,7 +98,15 @@ export function Home() {
             <div className="text-[15px] mt-1 text-night-muted">{fmtDate(next.starts_at)} {fmtTime(next.starts_at)}, {next.location ?? '장소 미정'}</div>
             <div className="text-[15px] text-night-muted">{going}명 참석 예정</div>
             <div className="mt-auto pt-5">
-              <span className="flex items-center justify-center h-13 bg-paper text-ink rounded-[12px] font-bold group-hover:bg-sand">참석 응답하기</span>
+              {myRsvp ? (
+                <span className="flex items-center justify-between gap-3 min-h-13 px-4 bg-night-soft rounded-[12px]">
+                  <span className="flex items-center gap-2 font-bold">
+                    {myRsvp === 'yes' && <IconCheck size={20} stroke={2.5} aria-hidden="true" />}
+                    <span><span className="sr-only">내 응답 </span>{MY_RSVP[myRsvp]}</span>
+                  </span>
+                  <span className="text-sm underline underline-offset-4">응답 바꾸기</span>
+                </span>
+              ) : <span className="flex items-center justify-center h-13 bg-paper text-ink rounded-[12px] font-bold group-hover:bg-sand">참석 응답하기</span>}
             </div>
           </Link>
         ) : <p className="m-0 mt-3 font-bold text-[19px]">{upcoming.data ? '예정된 모임이 없어요' : upcoming.error ? '일정을 불러오지 못했어요' : '불러오는 중이에요'}</p>}
