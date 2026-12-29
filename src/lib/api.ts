@@ -6,7 +6,7 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import type {
   AdminLog, Board, ConsentChoice, ConsentRecord, Faculty, FacultyConsentStatus, FacultyConsentView, FacultyInput, CalendarEvent, Comment, DirectoryEntry, Group, GroupContents, GroupInvite, GroupMember, Invite,
-  Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, Usage,
+  Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, SignupDuplicate, SignupHint, Usage,
   Degree, Enrollment, Program,
 } from './types'
 import { koError } from './errors'
@@ -90,13 +90,16 @@ export const signup = {
     return check(await sb.from('consent_log').select('id, version, terms, privacy, age14, optional_profile, agreed_at')
       .order('agreed_at', { ascending: false }).limit(20)) as ConsentRecord[]
   },
-  /** 고른 기수가 명단과 다른지. 확인하지 못하면 가입을 막지 않아요(승인 때 관리자가 확인해요). */
-  async cohortDiffers(name: string, cohort: number): Promise<boolean> {
-    const { data } = await sb.rpc('signup_cohort_differs', { p_name: name, p_cohort: cohort })
-    return data === true
-  },
   async submit(name: string, cohort: number, consent: boolean, degree: Degree = 'master') {
     check(await sb.rpc('submit_signup', { p_name: name, p_cohort: cohort, p_consent: consent, p_degree: degree }))
+  },
+  /** 내 이름·기수의 명단 번호와 이메일을 가려서 돌려줍니다. 없거나 이미 가입했으면 이유 없이 null 이에요. */
+  async hint(): Promise<SignupHint> {
+    return check(await sb.rpc('signup_hint')) as SignupHint
+  },
+  /** 이름과 전체 번호가 명단과 맞으면 바로 승인돼요. */
+  async verifyPhone(phone: string): Promise<PhoneCheck> {
+    return check(await sb.rpc('verify_roster_phone', { p_phone: phone })) as PhoneCheck
   },
   /** 명단 이메일로 6자리 코드를 보냅니다. 가려진 이메일 주소를 돌려줍니다. */
   async sendRosterCode(name: string, cohort: number): Promise<string> {
@@ -456,9 +459,17 @@ export const admin = {
     if (status) q = q.eq('status', status)
     return check(await q.limit(1000)) as Member[]
   },
-  /** otherPerson: 명단에 같은 이름이 있지만 다른 분이라고 관리자가 확인했을 때만 true */
+  /** otherPerson: 명단이나 회원 중에 같은 이름이 있지만 다른 분이라고 관리자가 확인했을 때만 true */
   async setStatus(id: string, status: Member['status'], rosterId?: number | null, otherPerson = false) {
     check(await sb.rpc('admin_set_status', { p_member: id, p_status: status, p_roster: rosterId ?? null, ...(otherPerson && { p_other_person: true }) }))
+  },
+  /** 승인을 기다리는 사람과 이름이 같은, 이미 가입한 계정 */
+  async signupDuplicates(): Promise<SignupDuplicate[]> {
+    return check(await sb.rpc('admin_signup_duplicates')) as SignupDuplicate[]
+  },
+  /** 같은 분의 새 계정으로 명단 연결을 옮겨 승인하고, 기존 계정은 탈퇴 상태로 바꿉니다. */
+  async moveAccount(oldId: string, newId: string, rosterId: number | null) {
+    check(await sb.rpc('admin_move_account', { p_old: oldId, p_new: newId, p_roster: rosterId }))
   },
   async setRole(id: string, role: Member['role']) {
     check(await sb.rpc('admin_set_role', { p_member: id, p_role: role }))
@@ -466,8 +477,9 @@ export const admin = {
   async roster(): Promise<RosterEntry[]> {
     return check(await sb.from('roster').select('*').order('cohort').order('name')) as RosterEntry[]
   },
-  async addRoster(rows: { name: string; cohort: number; email: string | null }[]) {
-    check(await sb.from('roster').insert(rows))
+  /** 이름과 기수가 같은 줄은 적은 칸만 고치고, 없으면 새로 넣습니다. */
+  async importRoster(rows: { name: string; cohort: number; email: string | null; phone: string | null }[]): Promise<{ added: number; updated: number }> {
+    return (check(await sb.rpc('admin_import_roster', { p_rows: rows })) as { added: number; updated: number }[])[0]
   },
   /** 명단 줄들의 과정 (석사·박사, 기수) */
   async enrollments(): Promise<Enrollment[]> {

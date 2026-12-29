@@ -6,7 +6,7 @@ import { AdminFaculty } from './AdminFaculty'
 import { CloseGroupModal, DeleteGroupModal } from '../components/GroupActions'
 import { fmtAgo, fmtBytes } from '../lib/format'
 import { plainText } from '../lib/richtext'
-import { COHORTS, DEGREE_LABEL, type Degree, type Enrollment, type Group, type Member, type RosterEntry } from '../lib/types'
+import { COHORTS, DEGREE_LABEL, type Degree, type Enrollment, type Group, type Member, type RosterEntry, type SignupDuplicate } from '../lib/types'
 import { Button, Card, Chip, Empty, ErrorText, Input, Modal, PageTitle, Select, Spinner, Tag, Textarea, useAsync } from '../components/ui'
 
 type Tab = 'pending' | 'roster' | 'members' | 'faculty' | 'reports' | 'groups' | 'usage' | 'logs'
@@ -55,20 +55,32 @@ export function Admin() {
   )
 }
 
+const STATUS_LABEL: Record<Member['status'], string> = { pending: '대기', approved: '승인', rejected: '거절', suspended: '정지', withdrawn: '탈퇴' }
+
 function Pending({ onChange }: { onChange: () => void }) {
-  const list = useAsync(async () => ({ members: await admin.members('pending'), roster: await admin.roster() }), [])
+  const list = useAsync(async () => {
+    const [members, roster, dups, approved] = await Promise.all([admin.members('pending'), admin.roster(), admin.signupDuplicates(), admin.members('approved')])
+    // 전화번호로 자동 승인된 최근 2주 가입자. 문자 확인이 없어서 관리자가 한 번 훑어볼 수 있게 해요.
+    const since = Date.now() - 14 * 86400_000
+    const auto = approved.filter((m) => m.verified_via === 'phone').flatMap((m) => {
+      const at = roster.find((r) => r.claimed_by === m.id)?.claimed_at
+      return at && new Date(at).getTime() > since ? [{ m, at }] : []
+    }).sort((a, b) => b.at.localeCompare(a.at))
+    return { members, roster, dups, auto }
+  }, [])
   const [pick, setPick] = useState<Record<string, string>>({})
   const { error, busy, run } = useRun()
   if (list.loading) return <Spinner />
+  if (!list.data) return <ErrorText error={list.error} />
   const free = list.data!.roster.filter((r) => !r.claimed_by)
   const rows = list.data!.members.filter((m) => m.consent_at)
-  if (!rows.length) return <Empty>승인을 기다리는 사람이 없어요.</Empty>
   const byCohort = new Map<number, Member[]>()
   for (const m of rows) byCohort.set(m.cohort ?? 0, [...(byCohort.get(m.cohort ?? 0) ?? []), m])
 
   return (
     <div className="flex flex-col gap-5">
       <ErrorText error={error} />
+      {!rows.length && <Empty>승인을 기다리는 사람이 없어요.</Empty>}
       {[...byCohort.entries()].sort((a, b) => a[0] - b[0]).map(([c, ms]) => (
         <section key={c}>
           <h2 className="font-display text-xl mt-0 mb-2">{c ? `${c}기` : '기수 미입력'} <span className="text-base text-muted">{ms.length}명</span></h2>
@@ -87,45 +99,103 @@ function Pending({ onChange }: { onChange: () => void }) {
                 if (other && !window.confirm(`명단에 같은 이름의 ${same.map((r) => `${r.cohort}기 ${r.name}`).join(', ')}님이 있어요. 이름만 같은 다른 분이 맞나요? 같은 분이면 취소하고 명단을 골라 주세요.`)) return
                 run(async () => { await admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null, other); list.reload(); onChange() })
               }
+              const dups = list.data!.dups.filter((d) => d.pending_id === m.id)
+              const twins = rows.filter((x) => x.id !== m.id && x.name.replace(/\s/g, '') === m.name.replace(/\s/g, ''))
+              const done = (fn: () => Promise<void>) => run(async () => { await fn(); list.reload(); onChange() })
+              const keepOld = () => {
+                if (window.confirm(`${m.name}님의 새 신청(${m.email ?? '이메일 없음'})을 거절할까요? 전에 가입한 이메일로 로그인하시라고 따로 알려 주세요.`)) done(() => admin.setStatus(m.id, 'rejected'))
+              }
+              const move = (d: SignupDuplicate) => {
+                const left = d.posts + d.comments ? ` 기존 계정에 글 ${d.posts}개와 댓글 ${d.comments}개가 있어요.` : ''
+                if (window.confirm(`명단 연결을 새 계정(${m.email ?? '이메일 없음'})으로 옮기고, 기존 계정(${d.email ?? '이메일 없음'})은 탈퇴 처리할까요?${left} 기존 계정의 글, 소모임, 프로필은 옮겨지지 않아요.`))
+                  done(() => admin.moveAccount(d.member_id, m.id, d.roster_id ? null : chosen ? Number(chosen) : null))
+              }
+              const differentPerson = () => {
+                if (window.confirm(`${m.name}님은 기존 회원과 이름만 같은 다른 분이 맞나요? ${chosen ? '고른 명단과 연결해서' : '명단에 연결하지 않고'} 따로 승인해요.`))
+                  done(() => admin.setStatus(m.id, 'approved', chosen ? Number(chosen) : null, true))
+              }
               return (
-                <Card key={m.id} className="flex flex-col md:flex-row md:items-center gap-3">
+                <Card key={m.id} className={`flex flex-col gap-3 ${dups.length ? '' : 'md:flex-row md:items-center'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold">{m.name} <span className="text-sm text-muted font-normal">{m.email}</span></div>
                     {m.request_note ? <p className="m-0 mt-1 text-sm text-ink-soft">메모: {m.request_note}</p> : <p className="m-0 mt-1 text-xs text-muted">본인 확인 진행 중 (메모 없음)</p>}
                     <div className="text-xs text-muted mt-1">{fmtAgo(m.created_at)} 가입</div>
                     {elsewhere.length > 0 && <p className="m-0 mt-1 text-sm text-clay-dark">{m.cohort ? `${m.cohort}기로 신청했지만, ` : ''}명단에는 같은 이름이 {elsewhere.map((r) => `${r.cohort}기`).join(', ')}에 있어요. 같은 분이면 명단을 골라 승인해 주세요. 기수가 명단대로 바뀌어요.</p>}
+                    {twins.length > 0 && <p className="m-0 mt-1 text-sm text-clay-dark">같은 이름의 신청이 또 있어요({twins.map((x) => x.email ?? '이메일 없음').join(', ')}). 같은 분이면 어느 계정을 쓰실지 여쭤보고 하나만 승인해 주세요.</p>}
                   </div>
+                  {dups.length > 0 && (
+                    <div className="rounded-[12px] bg-sand p-3 flex flex-col gap-3">
+                      <div className="font-bold text-sm">같은 이름의 회원이 이미 있어요. 같은 분인지 확인해 주세요.</div>
+                      {dups.map((d) => (
+                        <div key={d.member_id} className="flex flex-col md:flex-row md:items-center gap-2">
+                          <div className="flex-1 min-w-0 text-sm text-ink-soft">
+                            <div className="break-all">{d.name} · {d.cohort ? `${d.cohort}기` : '기수 없음'} · {d.email ?? '이메일 없음'}</div>
+                            <div className="text-xs">{STATUS_LABEL[d.status]} · {fmtAgo(d.created_at)} 가입 · {d.roster_id ? '명단 연결됨' : '명단 연결 없음'} · 글 {d.posts} · 댓글 {d.comments}</div>
+                          </div>
+                          <Button variant="outline" disabled={busy} onClick={() => move(d)}>같은 분, 새 계정으로 옮기기</Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <Select aria-label="명단 연결" className="md:w-56" value={chosen} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                     <option value="">명단에 연결하지 않음</option>
                     {candidates.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.cohort}기)</option>)}
                   </Select>
-                  <div className="flex gap-2">
+                  {dups.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="forest" disabled={busy} onClick={keepOld}>같은 분, 기존 계정 사용</Button>
+                      <Button variant="outline" disabled={busy} onClick={differentPerson}>이름만 같은 다른 분</Button>
+                    </div>
+                  ) : <div className="flex gap-2">
                     <Button variant="forest" disabled={busy} onClick={approve}>승인</Button>
                     <Button variant="outline" disabled={busy} onClick={() => run(async () => { await admin.setStatus(m.id, 'rejected'); list.reload(); onChange() })}>거절</Button>
-                  </div>
+                  </div>}
                 </Card>
               )
             })}
           </div>
         </section>
       ))}
+      {list.data.auto.length > 0 && (
+        <Card className="flex flex-col gap-2">
+          <h2 className="m-0 font-display text-xl">전화번호로 가입한 분 <span className="text-base text-muted">최근 2주 {list.data.auto.length}명</span></h2>
+          <p className="m-0 text-sm text-muted">이미 승인된 분들이라 할 일은 없어요. 본인이 아닌 것 같으면 정지하고 확인해 주세요.</p>
+          <ul className="m-0 p-0 list-none">
+            {list.data.auto.map(({ m, at }) => (
+              <li key={m.id} className="flex items-center gap-3 border-t border-line py-2">
+                <span className="flex-1 min-w-0 text-sm"><b>{m.name}</b> {m.cohort}기 <span className="text-muted break-all">{m.email} · {fmtAgo(at)}</span></span>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
+                  if (window.confirm(`${m.name}님의 계정(${m.email ?? '이메일 없음'})을 정지할까요? 회원 화면에서 다시 승인할 수 있어요.`)) run(async () => { await admin.setStatus(m.id, 'suspended'); list.reload() })
+                }}>정지</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   )
 }
 
+/** 이름, 기수 다음의 칸은 순서와 상관없이 @ 가 있으면 이메일, 아니면 전화번호로 봐요. 엑셀이 지운 맨 앞 0 은 되살려요. */
 function parseCsv(text: string) {
-  const rows: { name: string; cohort: number; email: string | null }[] = []
+  const rows: { name: string; cohort: number; email: string | null; phone: string | null }[] = []
   const bad: string[] = []
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim()
     if (!t || /^(이름|name)/i.test(t)) continue
-    const [name, cohort, email] = t.split(/[,\t]/).map((x) => x?.trim())
+    const [name, cohort, ...rest] = t.split(/[,\t]/).map((x) => x.trim())
     const c = Number(String(cohort).replace(/기$/, ''))
-    if (!name || !COHORTS.includes(c) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { bad.push(t); continue }
-    rows.push({ name, cohort: c, email: email ? email.toLowerCase() : null })
+    const cells = rest.filter((x) => x && x !== '-')
+    const emails = cells.filter((x) => x.includes('@')), phones = cells.filter((x) => !x.includes('@'))
+    const phone = phones[0]?.replace(/\D/g, '').replace(/^(82)?0?1/, '01') ?? null
+    if (!name || !COHORTS.includes(c) || emails.length > 1 || phones.length > 1
+      || (emails[0] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emails[0])) || (phone !== null && !/^(010\d{8}|01[16789]\d{7,8})$/.test(phone))) { bad.push(t); continue }
+    rows.push({ name, cohort: c, email: emails[0]?.toLowerCase() ?? null, phone })
   }
   return { rows, bad }
 }
+
+const fmtPhone = (p: string) => p.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')
 
 function Roster({ onChange }: { onChange: () => void }) {
   const list = useAsync(() => admin.roster(), [])
@@ -134,6 +204,7 @@ function Roster({ onChange }: { onChange: () => void }) {
   const progs = useAsync(() => admin.enrollments().catch(() => [] as Enrollment[]), [])
   const progsOf = (id: number) => (progs.data ?? []).filter((e) => e.roster_id === id)
   const [csv, setCsv] = useState('')
+  const [added, setAdded] = useState('')
   const [cohort, setCohort] = useState<number | 0>(0)
   const [invite, setInvite] = useState<{ code: string; who: string } | null>(null)
   const { error, busy, run } = useRun()
@@ -141,19 +212,20 @@ function Roster({ onChange }: { onChange: () => void }) {
   const shown = (list.data ?? []).filter((r) => !cohort || r.cohort === cohort || progsOf(r.id).some((e) => e.cohort === cohort))
   const rosterName = (id: number | null) => list.data?.find((r) => r.id === id)?.name ?? '명단 없음'
 
+  const noPhone = shown.filter((r) => !r.claimed_by && !r.phone).length
+
   async function addRows() {
+    setAdded('')
     await run(async () => {
-      // 서버는 어느 이메일이 겹쳤는지 알려 주지 않아서, 넣기 전에 찾아 알려 줘요.
-      const seen = new Set((list.data ?? []).map((r) => r.email?.toLowerCase()))
-      const dup = parsed.rows.filter((r) => r.email && (seen.has(r.email) || !seen.add(r.email)))
-      if (dup.length) throw new Error(`이메일이 이미 명단에 있거나 두 번 적혀 있어요: ${dup.map((r) => `${r.name} ${r.email}`).join(', ')}. 고친 뒤 다시 눌러 주세요. 아직 아무도 추가하지 않았어요`)
-      await admin.addRoster(parsed.rows); setCsv(parsed.bad.join('\n')); list.reload()
+const n = await admin.importRoster(parsed.rows)
+      setAdded(`${n.added}명을 새로 넣고, ${n.updated}명의 정보를 채웠어요.`)
+      setCsv(parsed.bad.join('\n')); list.reload()
     })
   }
 
   const requests = (list.data ?? []).filter((r) => r.removal_requested_at && !r.claimed_by)
   const remove = (r: RosterEntry) => {
-    if (!window.confirm(`${r.cohort}기 ${r.name}님의 이름, 기수, 과정, 이메일과 자기소개 자료를 명단에서 완전히 지울까요? 되돌릴 수 없어요.`)) return
+    if (!window.confirm(`${r.cohort}기 ${r.name}님의 이름, 기수, 과정, 전화번호, 이메일과 자기소개 자료를 명단에서 완전히 지울까요? 되돌릴 수 없어요.`)) return
     run(async () => { await admin.removeRoster(r.id); list.reload(); progs.reload(); invites.reload(); onChange() })
   }
 
@@ -184,17 +256,18 @@ function Roster({ onChange }: { onChange: () => void }) {
       )}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="m-0 font-display text-xl">명단 추가</h2>
-        <p className="m-0 text-sm text-muted">한 줄에 한 명씩 <b>이름, 기수, 이메일</b> 순서로 붙여 넣으세요. 엑셀에서 세 열을 복사해 붙여 넣어도 돼요. 이메일이 명단과 같은 동문은 로그인하자마자 자동 승인돼요.</p>
-        <Textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'홍길동, 1, hong@example.com\n김영희, 2, kim@example.com'} className="font-mono text-sm min-h-36" />
-        {csv && <p className="m-0 text-sm">{parsed.rows.length}명 인식{parsed.bad.length ? `. ${parsed.bad.length}줄은 이름, 기수(1~${Math.max(...COHORTS)}), 이메일을 다시 확인해 주세요. 추가하지 않고 입력창에 남겨 둬요: ${parsed.bad.join(' / ')}` : ''}</p>}
+        <h2 className="m-0 font-display text-xl">명단 추가·전화번호 채우기</h2>
+        <p className="m-0 text-sm text-muted">한 줄에 한 명씩 <b>이름, 기수, 전화번호, 이메일</b>을 붙여 넣으세요. 엑셀에서 복사해도 되고, 전화번호나 이메일 중 하나만 있어도 돼요. 명단에 이미 있는 분은 적은 칸만 고쳐요. 전화번호가 있으면 관리자 승인 없이 가입할 수 있어요.</p>
+        <Textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'홍길동, 1, 010-1234-5678, hong@example.com\n김영희, 2, 010-2345-6789'} className="font-mono text-sm min-h-36" />
+        {csv && <p className="m-0 text-sm">{parsed.rows.length}명 인식{parsed.bad.length ? `. ${parsed.bad.length}줄은 이름, 기수(1~${Math.max(...COHORTS)}), 전화번호, 이메일을 다시 확인해 주세요. 추가하지 않고 입력창에 남겨 둬요: ${parsed.bad.join(' / ')}` : ''}</p>}
         <ErrorText error={error} />
-        <Button className="self-start" disabled={busy || !parsed.rows.length} onClick={addRows}>명단에 추가</Button>
+        <Button className="self-start" disabled={busy || !parsed.rows.length} onClick={addRows}>명단에 넣기</Button>
+        {added && <p className="m-0 text-sm text-forest">{added}</p>}
       </Card>
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="m-0 font-display text-xl flex-1">명단 {shown.length}명</h2>
+          <h2 className="m-0 font-display text-xl flex-1">명단 {shown.length}명{noPhone > 0 && <span className="text-sm text-muted font-normal"> · 가입 전인데 전화번호 없음 {noPhone}명</span>}</h2>
           <Select aria-label="기수 선택" className="!w-32" value={cohort} onChange={(e) => setCohort(Number(e.target.value))}>
             <option value={0}>전체 기수</option>
             {COHORTS.map((c) => <option key={c} value={c}>{c}기</option>)}
@@ -203,7 +276,7 @@ function Roster({ onChange }: { onChange: () => void }) {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
-            <thead><tr className="text-left text-muted"><th className="py-2 pr-3">기수</th><th className="pr-3">이름</th><th className="pr-3">과정</th><th className="pr-3">이메일</th><th className="pr-3">상태</th><th /></tr></thead>
+            <thead><tr className="text-left text-muted"><th className="py-2 pr-3">기수</th><th className="pr-3">이름</th><th className="pr-3">과정</th><th className="pr-3">전화번호</th><th className="pr-3">이메일</th><th className="pr-3">상태</th><th /></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} className="border-t border-line">
@@ -229,6 +302,7 @@ function Roster({ onChange }: { onChange: () => void }) {
                       </Select>
                     </div>
                   </td>
+                  <td className="pr-3 text-muted whitespace-nowrap">{r.phone ? fmtPhone(r.phone) : '-'}</td>
                   <td className="pr-3 text-muted">{r.email ?? '-'}</td>
                   <td className="pr-3">{r.claimed_by ? <Tag tone="forest">가입함</Tag> : <Tag>{r.withdrawn_at ? '탈퇴' : '미가입'}{r.preview_hidden ? ' · 숨김' : ''}</Tag>}</td>
                   <td className="text-right whitespace-nowrap">
@@ -295,6 +369,7 @@ function Members() {
                     <select aria-label="상태" disabled={busy || m.id === me.id} value={m.status} className="rounded-full border border-line-strong bg-cream h-9 px-2"
                       onChange={(e) => run(async () => { await admin.setStatus(m.id, e.target.value as Member['status']); list.reload() })}>
                       <option value="approved">승인</option><option value="suspended">정지</option><option value="rejected">거절</option>
+                      {m.status === 'withdrawn' && <option value="withdrawn" disabled>탈퇴</option>}
                     </select>
                   </td>
                   <td className="pr-3">
@@ -456,7 +531,7 @@ function UsageView() {
 }
 
 const ACTION: Record<string, string> = {
-  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
+  set_status: '회원 상태 변경', cohort_differs: '가입 때 명단과 다른 기수 입력', roster_lookup: '가입 때 명단 확인', phone_fail: '가입 때 전화번호 틀림', import_roster: '명단 넣기', move_account: '새 계정으로 옮기기', set_role: '역할 변경', create_invite: '초대 코드 발급', hide_content: '신고 내용 숨김',
   dismiss_report: '신고 기각', unhide_content: '숨긴 내용 다시 보이기', set_group_status: '소모임 상태 변경', close_group: '소모임 닫기', delete_group: '소모임 삭제', withdraw: '회원 탈퇴', remove_roster: '명단에서 삭제', faculty_consent_request: '교수님 동의 메일', faculty_consent_agreed: '교수님 동의', faculty_consent_declined: '교수님 거절', faculty_consent_withdrawn: '교수님 동의 철회',
 }
 

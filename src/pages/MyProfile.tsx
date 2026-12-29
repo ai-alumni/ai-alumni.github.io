@@ -233,7 +233,7 @@ export function MyProfile() {
 
       <Card tone="sand" className="flex flex-col gap-3">
         <div className="font-bold">계정</div>
-        <div className="text-sm text-ink-soft">로그인 이메일 {session?.user.email ?? '-'} · 본인 확인 {me.verified_via === 'roster_email' ? '명단 이메일' : me.verified_via === 'email_code' ? '인증 코드' : me.verified_via === 'invite' ? '초대 코드' : '관리자 승인'}</div>
+        <div className="text-sm text-ink-soft">로그인 이메일 {session?.user.email ?? '-'} · 본인 확인 {me.verified_via === 'phone' ? '전화번호' : me.verified_via === 'roster_email' ? '명단 이메일' : me.verified_via === 'email_code' ? '인증 코드' : me.verified_via === 'invite' ? '초대 코드' : '관리자 승인'}</div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => auth.signOut()}>로그아웃</Button>
           <Button variant="outline" size="sm" onClick={() => auth.signOut(true)}>모든 기기에서 로그아웃</Button>
