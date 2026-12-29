@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.5', date: '2026-12-29', changes: [
+    '글쓰기와 내 프로필에서 복사한 사진을 붙여넣을 수 있음 (컴퓨터는 Ctrl+V나 ⌘V, 휴대폰은 붙여넣기 버튼)',
+  ] },
   { version: '2.4', date: '2026-12-29', changes: [
     '모임에 참석 여부를 답하면 홈의 다가오는 모임에 내 응답이 보이고, 거기서 바꾸러 갈 수 있음',
   ] },

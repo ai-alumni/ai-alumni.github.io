@@ -10,6 +10,7 @@ import { FIELD_OPTIONS, type Link as LinkT, type Member, type MemberHistory, typ
 import { Avatar, Button, Card, Chip, ErrorText, Field, Input, Modal, PageTitle, Textarea, useAsync } from '../components/ui'
 import { PasswordForm } from '../components/PasswordForm'
 import { NotificationSettings } from '../components/NotificationSettings'
+import { PhotoPaste } from '../components/PhotoPaste'
 import { PrefillCard } from '../components/PrefillCard'
 import { MyCard } from '../components/MyCard'
 import { useHasPassword } from '../lib/session'
@@ -62,6 +63,7 @@ export function MyProfile() {
   const [confirmText, setConfirmText] = useState('')
   const [removeRoster, setRemoveRoster] = useState(false)
   const [optOutOpen, setOptOutOpen] = useState(false)
+  const [pasted, setPasted] = useState<{ file: File; url: string } | null>(null)   // 붙여넣은 사진은 보여 주고 물어본 뒤에 바꿔요
   const [params, setParams] = useSearchParams()
   const [cardOpen, setCardOpen] = useState(() => params.get('card') === '1')
   const opt = me.optional_consent
@@ -101,17 +103,23 @@ export function MyProfile() {
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null)
-    try { await fn() } catch (e) { setError(e) } finally { setBusy(false) }
+    try { await fn(); return true } catch (e) { setError(e); return false } finally { setBusy(false) }
   }
 
   async function onPhoto(file: File | undefined) {
-    if (!file) return
-    await run(async () => {
+    if (!file) return false
+    return run(async () => {
       const blob = await resizeProfile(file)
       const path = await storage.upload(`profiles/${me.id}/${newFileName()}`, blob)
       await members.update(me.id, { photo_path: path })   // 이전 사진은 지우지 않고 이력에 남깁니다
       await refresh()
     })
+  }
+
+  const askPasted = (file: File | null) => {
+    if (pasted) URL.revokeObjectURL(pasted.url)
+    setError(null)
+    setPasted(file && { file, url: URL.createObjectURL(file) })
   }
 
   async function save() {
@@ -145,11 +153,13 @@ export function MyProfile() {
         <Avatar name={me.name} path={me.photo_path} size={96} />
         <div className="flex flex-col gap-2">
           <div className="font-display text-2xl">{me.name} <span className="text-base text-muted font-sans">{fmtPrograms(programs.data, me.cohort)}</span></div>
-          {opt && <label className="inline-flex">
+          {opt && <div className="flex flex-wrap items-center gap-2"><label className="inline-flex">
             <span className="sr-only">프로필 사진 올리기</span>
             <input type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
             <span className="inline-flex items-center h-11 px-4 rounded-[12px] border border-line-strong cursor-pointer hover:bg-sand text-sm">{busy ? '처리 중…' : '사진 바꾸기'}</span>
-          </label>}
+          </label>
+          <PhotoPaste disabled={busy} onPaste={(photos) => askPasted(photos[0])}
+            className="h-11 px-4 rounded-[12px] border border-line-strong cursor-pointer hover:bg-sand text-sm" /></div>}
           <span className="text-xs text-muted">올리면 자동으로 512px로 줄여요. 이름과 기수는 관리자에게 요청해 바꿔요.</span>
         </div>
       </Card>
@@ -267,6 +277,15 @@ export function MyProfile() {
         <Button variant="danger" size="sm" className="self-start mt-1"
           onClick={() => { setConfirmText(''); setRemoveRoster(false); setError(null); setWithdrawOpen(true) }}>탈퇴하기</Button>
       </Card>
+
+      <Modal open={!!pasted} onClose={() => askPasted(null)} title="이 사진으로 바꿀까요?">
+        {pasted && <img src={pasted.url} alt="붙여넣은 사진" className="block mx-auto w-40 h-40 rounded-full object-cover bg-sand" />}
+        <ErrorText error={error} />
+        <div className="flex gap-2 mt-5">
+          <Button variant="outline" onClick={() => askPasted(null)}>취소</Button>
+          <Button className="flex-1" disabled={busy} onClick={async () => { if (await onPhoto(pasted?.file)) askPasted(null) }}>{busy ? '처리 중…' : '프로필 사진 바꾸기'}</Button>
+        </div>
+      </Modal>
 
       <Modal open={optOutOpen} onClose={() => setOptOutOpen(false)} title="선택 항목 동의 거두기">
         <p className="text-ink-soft leading-relaxed">프로필 사진(이전 사진 포함), 전화, 직장, 직함, 분야, 소개, 링크가 바로 지워져요. 이름, 기수, 이메일과 쓴 글은 그대로예요.</p>

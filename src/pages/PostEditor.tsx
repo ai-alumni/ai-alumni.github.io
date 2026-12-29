@@ -133,7 +133,7 @@ export function PostEditor() {
               ))}
             </div>
           )}
-          <div className="mt-2"><PhotoPicker files={files} onChange={setFiles} max={MAX_PHOTOS - kept.length - photosSaved} /></div>
+          <div className="mt-2"><PhotoPicker files={files} onChange={setFiles} max={MAX_PHOTOS - kept.length - photosSaved} disabled={busy} /></div>
         </div>
         <p className="m-0 text-xs text-muted leading-relaxed bg-sand rounded-[12px] px-3 py-2">
           올리기 전에 확인해 주세요. 사진에 얼굴이 나온 동문에게는 올려도 되는지 먼저 물어봐 주세요. 다른 사람이 만든 글, 사진, 자료는 허락받은 것만 올려 주세요.
