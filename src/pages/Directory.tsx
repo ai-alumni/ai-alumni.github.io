@@ -44,7 +44,10 @@ export function Directory() {
   const preview = useAsync(() => members.rosterPreview().catch(() => []), [])
   const waiting = (field || mentor || contact) ? [] : (preview.data ?? [])
     .filter((p) => matchProgram(p.programs, p.cohort, { cohort, degree }) && (!query || norm(p.name).includes(norm(query))))
-  const summary = [cohort ? `${cohort}기${degree ? ` ${DEGREE_LABEL[degree]}` : ''}에서` : degree ? `${DEGREE_LABEL[degree]}에서` : '', query ? `"${query}" 검색` : '', field, mentor ? '멘토 가능' : '', contact ? '연락처 공개' : ''].filter(Boolean).join(', ')
+  // 맨 위 한 줄: 지금 전체를 보는지, 걸러서 보는지. 인원은 가입 전 동문까지 더해요.
+  const conds = [cohort ? `${cohort}기${degree ? ` ${DEGREE_LABEL[degree]}` : ''}` : degree ? DEGREE_LABEL[degree] : '', field, mentor ? '멘토 가능' : '', contact ? '연락처 공개' : ''].filter(Boolean).join(', ')
+  const summary = query ? `${conds ? `${conds} 중 ` : ''}‘${query}’ 검색 결과` : conds ? `${conds} 동문` : '전체 동문'
+  const counting = loading || preview.loading
 
   const changeView = (v: View) => { setView(v); localStorage.setItem('directory-view', v) }
   const tab = (active: boolean) => `shrink-0 h-11 px-3 md:px-4 -mb-px border-b-[3px] cursor-pointer text-[15px] ${active ? 'border-clay text-clay-dark font-bold' : 'border-transparent text-ink-soft hover:text-ink'}`
@@ -52,9 +55,10 @@ export function Directory() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        {/* 휴대폰에서는 한 줄을 다 써요. 결과 글이 길어져도 옆의 탭이 자리를 옮기지 않아요 */}
+        <div className="w-full sm:w-auto min-w-0">
           <h1 className="m-0 text-[23px] md:text-[30px]">동문 찾기</h1>
-          <p className="m-0 mt-1 text-[15px] text-muted">이름을 몰라도 기수나 연구 분야만 골라 찾을 수 있어요.</p>
+          <p className="m-0 mt-1 text-[17px] text-ink-soft break-words" role="status">{summary} {!error && <b className="text-ink">{counting ? '찾는 중' : `${list.length + waiting.length}명`}</b>}</p>
         </div>
         <DirectoryTabs />
       </div>
@@ -90,7 +94,7 @@ export function Directory() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-2">
-          <p className="m-0 text-[15px] text-ink-soft" role="status">{summary ? `${summary}, ` : '가입한 동문 전체, '}<b className="text-ink">{loading ? '찾는 중' : `${list.length}명`}</b></p>
+          <h2 className="m-0 text-[19px]">가입한 동문 {!loading && !error && <span className="text-muted font-normal text-sm font-sans">{list.length}명</span>}</h2>
           {filtered && <Button variant="ghost" size="sm" onClick={reset}>조건 모두 지우기</Button>}
         </div>
         <Segmented label="보기 방식" value={view} onChange={changeView} options={[{ value: 'card', label: '명함 보기' }, { value: 'list', label: '목록 보기' }]} />

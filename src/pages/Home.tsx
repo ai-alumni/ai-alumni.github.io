@@ -76,7 +76,8 @@ export function Home() {
             <span className="sr-only">동문 검색</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 회사, 연구 분야" className="border-0 outline-0 bg-transparent w-full text-base text-ink placeholder:text-muted" />
           </label>
-          <Button type="submit" size="lg" className="shrink-0">찾기</Button>
+          {/* 빈칸이면 전체를 보여 준다고 버튼이 먼저 알려요. 폭을 고정해 글자가 바뀌어도 입력칸이 흔들리지 않아요 */}
+          <Button type="submit" size="lg" className="shrink-0 w-24 sm:w-32 !px-0">{q.trim() ? '찾기' : '전체 보기'}</Button>
         </form>
         <div className="flex flex-wrap items-center gap-2">
           <span className="w-full sm:w-auto text-sm text-muted mr-1">이름을 몰라도 골라서 찾기</span>
