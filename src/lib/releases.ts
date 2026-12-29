@@ -5,7 +5,7 @@ export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date
 
 export const RELEASES: Release[] = [
   { version: '2.1', date: '2026-12-29', changes: [
-    '전화번호로 가입할 때 문자로 인증번호를 받아 확인하는 기능을 준비함',
+    '전화번호로 가입할 때 문자로 인증번호를 받아 확인함',
     '개인정보 처리방침에 인증 문자를 보내는 곳을 더함',
   ] },
   { version: '2.0', date: '2026-12-29', changes: [
