@@ -154,6 +154,9 @@ export interface RosterEntry { id: number; name: string; cohort: number; email: 
 export interface SignupHint { phone: string | null; email: string | null }
 /** 전화번호 확인 결과. taken 이면 email 은 이미 가입한 계정의 가린 이메일이에요. */
 export interface PhoneCheck { result: 'approved' | 'taken' | 'no' | 'locked'; email?: string | null }
+/** 문자 인증이 켜져 있고 번호가 명단과 맞으면 sms 가 와요. 그때 to 로 인증번호를 보내요. (0016) */
+export interface PhoneSms { result: 'sms'; to: string; config: SmsConfig }
+export interface SmsConfig { apiKey: string; authDomain: string; projectId: string }
 
 /** 가입 승인을 기다리는 사람(pending_id)과 이름이 같은, 이미 가입한 계정 (0015) */
 export interface SignupDuplicate { pending_id: string; member_id: string; name: string; cohort: number | null; email: string | null; status: MemberStatus; created_at: string; roster_id: number | null; posts: number; comments: number }

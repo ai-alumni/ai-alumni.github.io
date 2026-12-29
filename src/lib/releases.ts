@@ -4,6 +4,10 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.1', date: '2026-12-29', changes: [
+    '전화번호로 가입할 때 문자로 인증번호를 받아 확인함',
+    '개인정보 처리방침에 인증 문자를 보내는 곳을 더함',
+  ] },
   { version: '2.0', date: '2026-12-29', changes: [
     '가입할 때 명단에 있는 전화번호를 넣으면 기다리지 않고 바로 가입됨',
     '이미 가입한 분이 다시 가입하려고 하면 전에 쓴 이메일을 일부 가려서 알려 줌',
