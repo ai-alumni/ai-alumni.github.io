@@ -163,6 +163,10 @@ export interface SignupDuplicate { pending_id: string; member_id: string; name: 
 
 export interface RosterPreview { roster_id: number; name: string; cohort: number; photo_path: string | null; programs?: Program[] }
 
+/** 회장단 한 분 (0017). 이름·기수·사진은 명단이나 프로필에서 와요. visible 이 거짓인 줄은 관리자에게만 와요. */
+export interface Officer { id: number; position: string; sort_order: number; name: string; cohort: number | null; programs: Program[]; photo_path: string | null; member_id: string | null; visible: boolean }
+export interface OfficerTerm { cohort: number; label: string | null }
+
 export interface Invite { id: number; roster_id: number | null; note: string | null; expires_at: string; used_by: string | null; used_at: string | null; created_at: string }
 
 export interface Report {
