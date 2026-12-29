@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.7', date: '2026-12-29', changes: [
+    '회장단 탭에 운영부 구분을 더함',
+  ] },
   { version: '2.6', date: '2026-12-29', changes: [
     '아이폰 사진 앱에서 복사한 사진을 붙여넣으면 복사한 사진이 없다고 나오던 문제 고침',
   ] },

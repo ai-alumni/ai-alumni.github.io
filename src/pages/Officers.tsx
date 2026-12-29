@@ -86,7 +86,7 @@ export function Officers() {
               <PastList people={list.filter((o) => o.section === '회장단')} />
               {list.some((o) => o.section !== '회장단') && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer min-h-11 flex items-center text-sm font-bold text-clay-dark">고문, 분과, 기수 대표까지 모두 보기 ({list.length}명)</summary>
+                  <summary className="cursor-pointer min-h-11 flex items-center text-sm font-bold text-clay-dark">고문, 기수 대표까지 모두 보기 ({list.length}명)</summary>
                   {bySection(list).filter((x) => x.section !== '회장단').map(({ section, people }) => (
                     <section key={section} aria-label={section} className="mt-2 pt-3 border-t border-line">
                       <h4 className="m-0 text-sm text-ink-soft">{section}</h4>

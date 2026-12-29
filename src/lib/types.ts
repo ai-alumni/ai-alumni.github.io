@@ -164,7 +164,7 @@ export interface SignupDuplicate { pending_id: string; member_id: string; name: 
 export interface RosterPreview { roster_id: number; name: string; cohort: number; photo_path: string | null; programs?: Program[] }
 
 /** 회장단 안의 구분. 이 순서로 보여요. DB 의 officers.section 과 같아야 해요. */
-export const OFFICER_SECTIONS = ['회장단', '고문', '분과', '동호회', '기수 대표'] as const
+export const OFFICER_SECTIONS = ['회장단', '운영부', '고문', '분과', '동호회', '기수 대표'] as const
 export type OfficerSection = (typeof OFFICER_SECTIONS)[number]
 
 /** 회장단 한 분 (0017). 이름·기수·사진은 명단이나 프로필에서 오고, 명단에 없는 분은 적은 이름만 있어요. visible 이 거짓인 줄은 관리자에게만 와요. */
