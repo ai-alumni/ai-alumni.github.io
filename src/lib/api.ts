@@ -7,7 +7,7 @@ import { createClient, type Session } from '@supabase/supabase-js'
 import type {
   AdminLog, Board, ConsentChoice, ConsentRecord, Faculty, FacultyConsentStatus, FacultyConsentView, FacultyInput, CalendarEvent, Comment, DirectoryEntry, Group, GroupContents, GroupInvite, GroupMember, Invite,
   Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, PhoneSms, SignupDuplicate, SignupHint, Usage,
-  Degree, Enrollment, Program,
+  Degree, Enrollment, Officer, OfficerTerm, Program,
 } from './types'
 import { koError } from './errors'
 import { plainText, searchPattern } from './richtext'
@@ -463,6 +463,36 @@ export const faculty = {
   },
   async consentRespond(token: string, agree: boolean): Promise<FacultyConsentStatus> {
     return check(await sb.rpc('faculty_consent_respond', { p_token: token, p_agree: agree })) as FacultyConsentStatus
+  },
+}
+
+// ---------------------------------------------------------------------
+// 총동문회 회장단 (읽기: 승인된 회원, 쓰기: 관리자)
+// ---------------------------------------------------------------------
+export const officers = {
+  async list(): Promise<Officer[]> {
+    return check(await sb.rpc('officer_list')) as Officer[]
+  },
+  async term(): Promise<OfficerTerm> {
+    return check(await sb.from('officer_term').select('cohort, label').single()) as OfficerTerm
+  },
+  async setTerm(t: OfficerTerm) {
+    check(await sb.from('officer_term').update(t).eq('id', true))
+  },
+  /** 회원의 명단 줄 번호(관리자). 명단에 연결되지 않은 회원이면 null */
+  async rosterIdOf(memberId: string): Promise<number | null> {
+    const { data, error } = await sb.from('roster').select('id').eq('claimed_by', memberId).maybeSingle()
+    if (error) throw new Error(koError(error))
+    return (data as { id: number } | null)?.id ?? null
+  },
+  async create(row: { roster_id: number | null; member_id: string | null; position: string; sort_order: number }) {
+    check(await sb.from('officers').insert(row))
+  },
+  async update(id: number, row: { position: string; sort_order: number }) {
+    check(await sb.from('officers').update(row).eq('id', id))
+  },
+  async remove(id: number) {
+    check(await sb.from('officers').delete().eq('id', id))
   },
 }
 

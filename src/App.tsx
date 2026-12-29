@@ -29,6 +29,7 @@ import { UpdateBar } from './components/UpdateBar'
 import { Reconsent } from './pages/Reconsent'
 import { TERMS_VERSION } from './lib/legal'
 import { FacultyDetail, FacultyList } from './pages/Faculty'
+import { Officers } from './pages/Officers'
 
 function NotConfigured() {
   return (
@@ -86,6 +87,7 @@ function Gate() {
         <Route path="members/:id" element={<MemberDetail />} />
         <Route path="faculty" element={<FacultyList />} />
         <Route path="faculty/:id" element={<FacultyDetail />} />
+        <Route path="officers" element={<Officers />} />
         <Route path="me" element={<MyProfile />} />
         <Route path="board" element={<BoardPage />} />
         <Route path="posts/new" element={<PostEditor />} />
