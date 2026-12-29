@@ -3,6 +3,7 @@ import { faculty, storage } from '../lib/api'
 import { useMe } from '../lib/session'
 import { newFileName, resizeProfile } from '../lib/image'
 import { FIELD_OPTIONS, type Faculty, type FacultyInput } from '../lib/types'
+import { PhotoPaste } from '../components/PhotoPaste'
 import { Avatar, Button, Card, Chip, Empty, ErrorText, Field, Input, Modal, Spinner, Textarea, useAsync } from '../components/ui'
 
 const EMPTY: FacultyInput = { name: '', position: '교수', lab: null, fields: [], bio: null, email: null, homepage: null, photo_path: null, sort_order: 100, consent_note: null }
@@ -117,11 +118,14 @@ function FacultyForm({ initial, onClose, onSaved }: { initial: Faculty | null; o
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }}>
         <div className="flex items-center gap-4">
           <Avatar name={f.name || '교수'} path={f.photo_path} size={72} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <label className="cursor-pointer text-clay-dark text-sm">
             <input type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
             {f.photo_path ? '사진 바꾸기' : '사진 올리기'}
           </label>
           {f.photo_path && <button type="button" className="text-sm text-muted cursor-pointer" onClick={() => set('photo_path', null)}>사진 빼기</button>}
+          <PhotoPaste disabled={busy} className="cursor-pointer text-clay-dark text-sm" onPaste={(photos) => onPhoto(photos[0])} />
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="이름 (필수)"><Input required maxLength={40} value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>

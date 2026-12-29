@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { PhotoPaste } from './PhotoPaste'
 
-/** 글에 붙일 사진 고르기 (최대 개수 제한, 미리보기) */
-export function PhotoPicker({ files, onChange, max }: { files: File[]; onChange: (f: File[]) => void; max: number }) {
+const TILE = 'w-20 h-20 rounded-[12px] border border-dashed border-line-strong flex items-center justify-center text-muted text-sm cursor-pointer hover:bg-sand'
+
+/** 글에 붙일 사진 고르기와 붙여넣기 (최대 개수 제한, 미리보기) */
+export function PhotoPicker({ files, onChange, max, disabled }: { files: File[]; onChange: (f: File[]) => void; max: number; disabled?: boolean }) {
   const [previews, setPreviews] = useState<string[]>([])
   useEffect(() => {
     const urls = files.map((f) => URL.createObjectURL(f))
@@ -18,11 +21,15 @@ export function PhotoPicker({ files, onChange, max }: { files: File[]; onChange:
         </div>
       ))}
       {files.length < max && (
-        <label className="w-20 h-20 rounded-[12px] border border-dashed border-line-strong flex items-center justify-center text-muted text-sm cursor-pointer hover:bg-sand">
+        <label className={TILE}>
           <input type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => onChange([...files, ...Array.from(e.target.files ?? [])].slice(0, max))} />
           + 사진
         </label>
+      )}
+      {files.length < max && (
+        <PhotoPaste disabled={disabled} className={`${TILE} bg-transparent leading-snug`} label="붙여넣기"
+          onPaste={(photos) => onChange([...files, ...photos].slice(0, max))} />
       )}
     </div>
   )
