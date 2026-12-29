@@ -3,10 +3,10 @@
 const isPhoto = (type: string) => type.startsWith('image/') && type !== 'image/svg+xml'
 
 /** 붙여넣기 이벤트에 든 사진. 글을 붙여넣는 중이면 빈 배열이라 원래대로 글이 들어가요. */
-export function pastedPhotos(e: ClipboardEvent): File[] {
+export function pastedPhotos(e: ClipboardEvent, photoBox?: HTMLElement | null): File[] {
   const photos = Array.from(e.clipboardData?.files ?? []).filter((f) => isPhoto(f.type))
-  if (!photos.length) return []
   const target = e.target
+  if (!photos.length || (photoBox && target instanceof Node && photoBox.contains(target))) return photos
   const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
   const text = e.clipboardData!.getData('text/plain').trim()
   if (!typing || !text) return photos
@@ -19,7 +19,10 @@ export function pastedPhotos(e: ClipboardEvent): File[] {
 
 export const canReadClipboard = () => typeof navigator.clipboard?.read === 'function'
 
-/** 버튼을 누른 바로 그때 불러야 해요. 아이폰은 '붙여넣기' 말풍선을, 크롬은 허용할지 묻는 창을 띄워요. */
+/**
+ * 버튼을 누른 바로 그때 불러야 해요. 크롬은 허용할지 묻는 창을 띄워요.
+ * 아이폰에서는 쓰지 않아요. Safari 의 clipboard.read() 는 PNG 만 넘겨줘서 사진 앱의 사진(HEIC·JPEG)이 빈 것으로 와요.
+ */
 export async function readClipboardPhotos(): Promise<File[]> {
   let items: ClipboardItem[]
   try {
