@@ -7,7 +7,7 @@ import { createClient, type Session } from '@supabase/supabase-js'
 import type {
   AdminLog, Board, ConsentChoice, ConsentRecord, Faculty, FacultyConsentStatus, FacultyConsentView, FacultyInput, CalendarEvent, Comment, DirectoryEntry, Group, GroupContents, GroupInvite, GroupMember, Invite,
   Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, PhoneSms, SignupDuplicate, SignupHint, Usage,
-  Degree, Enrollment, Officer, OfficerTerm, Program,
+  Degree, Enrollment, Officer, OfficerSection, OfficerTerm, Program,
 } from './types'
 import { koError } from './errors'
 import { plainText, searchPattern } from './richtext'
@@ -473,11 +473,24 @@ export const officers = {
   async list(): Promise<Officer[]> {
     return check(await sb.rpc('officer_list')) as Officer[]
   },
-  async term(): Promise<OfficerTerm> {
-    return check(await sb.from('officer_term').select('cohort, label').single()) as OfficerTerm
+  /** 지금 회장단이 맨 앞, 그다음 최근 기수부터 */
+  async terms(): Promise<OfficerTerm[]> {
+    return check(await sb.from('officer_terms').select('id, cohort, label, is_current')
+      .order('is_current', { ascending: false }).order('cohort', { ascending: false }).order('id', { ascending: false })) as OfficerTerm[]
   },
-  async setTerm(t: OfficerTerm) {
-    check(await sb.from('officer_term').update(t).eq('id', true))
+  async updateTerm(id: number, t: { cohort: number; label: string | null }) {
+    check(await sb.from('officer_terms').update(t).eq('id', id))
+  },
+  /** 새 회장단 시작. 지금 회장단은 지난 회장단으로 남아요. */
+  async startTerm(t: { cohort: number; label: string | null }) {
+    check(await sb.rpc('start_officer_term', { p_cohort: t.cohort, p_label: t.label }))
+  },
+  /** 예전 회장단을 직접 넣기 */
+  async addPastTerm(t: { cohort: number; label: string | null }) {
+    check(await sb.from('officer_terms').insert(t))
+  },
+  async removeTerm(id: number) {
+    check(await sb.rpc('remove_officer_term', { p_term: id }))
   },
   /** 회원의 명단 줄 번호(관리자). 명단에 연결되지 않은 회원이면 null */
   async rosterIdOf(memberId: string): Promise<number | null> {
@@ -485,10 +498,10 @@ export const officers = {
     if (error) throw new Error(koError(error))
     return (data as { id: number } | null)?.id ?? null
   },
-  async create(row: { roster_id: number | null; member_id: string | null; position: string; sort_order: number }) {
+  async create(row: { term_id: number; roster_id: number | null; member_id: string | null; name: string | null; section: OfficerSection; position: string; sort_order: number }) {
     check(await sb.from('officers').insert(row))
   },
-  async update(id: number, row: { position: string; sort_order: number }) {
+  async update(id: number, row: { section: OfficerSection; position: string; sort_order: number }) {
     check(await sb.from('officers').update(row).eq('id', id))
   },
   async remove(id: number) {

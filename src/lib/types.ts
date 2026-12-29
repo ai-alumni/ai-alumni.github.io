@@ -163,9 +163,14 @@ export interface SignupDuplicate { pending_id: string; member_id: string; name: 
 
 export interface RosterPreview { roster_id: number; name: string; cohort: number; photo_path: string | null; programs?: Program[] }
 
-/** 회장단 한 분 (0017). 이름·기수·사진은 명단이나 프로필에서 와요. visible 이 거짓인 줄은 관리자에게만 와요. */
-export interface Officer { id: number; position: string; sort_order: number; name: string; cohort: number | null; programs: Program[]; photo_path: string | null; member_id: string | null; visible: boolean }
-export interface OfficerTerm { cohort: number; label: string | null }
+/** 회장단 안의 구분. 이 순서로 보여요. DB 의 officers.section 과 같아야 해요. */
+export const OFFICER_SECTIONS = ['회장단', '고문', '분과', '동호회', '기수 대표'] as const
+export type OfficerSection = (typeof OFFICER_SECTIONS)[number]
+
+/** 회장단 한 분 (0017). 이름·기수·사진은 명단이나 프로필에서 오고, 명단에 없는 분은 적은 이름만 있어요. visible 이 거짓인 줄은 관리자에게만 와요. */
+export interface Officer { id: number; term_id: number; section: OfficerSection; position: string; sort_order: number; name: string; cohort: number | null; programs: Program[]; photo_path: string | null; member_id: string | null; visible: boolean }
+/** 회장단 한 기 (0018). is_current 는 한 줄뿐이고 나머지는 지난 회장단이에요. */
+export interface OfficerTerm { id: number; cohort: number; label: string | null; is_current: boolean }
 
 export interface Invite { id: number; roster_id: number | null; note: string | null; expires_at: string; used_by: string | null; used_at: string | null; created_at: string }
 
