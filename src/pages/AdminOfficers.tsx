@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { members, officers } from '../lib/api'
 import { fmtPrograms } from '../lib/format'
-import { COHORTS, type Officer, type OfficerTerm } from '../lib/types'
+import { COHORTS, OFFICER_SECTIONS, type Officer, type OfficerSection, type OfficerTerm } from '../lib/types'
 import { Avatar, Button, Card, Empty, ErrorText, Field, Input, Modal, Select, Spinner, Tag, useAsync } from '../components/ui'
 
 const POSITIONS = ['회장', '수석부회장', '부회장', '사무총장', '사무국장', '총무', '재무', '감사', '고문', '이사']
@@ -78,12 +78,12 @@ function TermSection({ term, list, canUndo, onChanged, onEdit }:
         onSave={(t) => officers.updateTerm(term.id, t)} onSaved={onChanged} />
       {list.length === 0 ? <p className="m-0 text-sm text-muted">{term.is_current ? '아직 등록된 회장단이 없어요.' : '아직 사람이 없어서 동문에게는 보이지 않아요.'}</p> : (
         <ul className="m-0 p-0 list-none">
-          {list.map((o) => (
+          {OFFICER_SECTIONS.flatMap((x) => list.filter((o) => o.section === x)).map((o) => (
             <li key={o.id} className="flex items-center gap-3 py-3 border-t border-line">
               <Avatar name={o.name} path={o.photo_path} size={44} />
               <div className="flex-1 min-w-0">
                 <div className="font-bold">{o.position} {o.name}</div>
-                <div className="text-sm text-muted">{o.cohort ? `${fmtPrograms(o.programs, o.cohort)}${o.member_id ? '' : ', 가입 전'}` : '명단에 없는 분'}</div>
+                <div className="text-sm text-muted">{o.cohort ? `${fmtPrograms(o.programs, o.cohort)}${o.member_id ? '' : ', 가입 전'}` : '명단에 없는 분'}{o.section !== '회장단' && ` · ${o.section}`}</div>
                 {!o.visible && <Tag>동문에게 안 보임</Tag>}
               </div>
               <Button variant="outline" size="sm" onClick={() => onEdit(o)}>수정</Button>
@@ -143,6 +143,7 @@ function OfficerForm({ initial, term, nextOrder, onClose, onSaved }:
   const [who, setWho] = useState('')   // m회원, r명단, other 는 이름을 직접 적기
   const [name, setName] = useState('')
   const [position, setPosition] = useState(initial?.position ?? '')
+  const [section, setSection] = useState<OfficerSection>(initial?.section ?? '회장단')
   const [order, setOrder] = useState(initial?.sort_order ?? nextOrder)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -154,7 +155,7 @@ function OfficerForm({ initial, term, nextOrder, onClose, onSaved }:
     try { await fn(); onSaved() } catch (e) { setError(e); setBusy(false) }
   }
   const save = () => run(async () => {
-    const row = { position: position.trim(), sort_order: order }
+    const row = { section, position: position.trim(), sort_order: order }
     if (initial) return officers.update(initial.id, row)
     const base = { ...row, term_id: term.id }
     if (who === 'other') return officers.create({ ...base, roster_id: null, member_id: null, name: name.trim() })
@@ -189,6 +190,11 @@ function OfficerForm({ initial, term, nextOrder, onClose, onSaved }:
             <Input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
+        <Field label="구분" hint="지난 회장단은 회장단만 먼저 보이고, 나머지는 펼쳐서 봐요.">
+          <Select value={section} onChange={(e) => setSection(e.target.value as OfficerSection)}>
+            {OFFICER_SECTIONS.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        </Field>
         <Field label="직책" hint="목록에서 고르거나 직접 적어요.">
           <Input required maxLength={30} list="officer-positions" value={position} onChange={(e) => setPosition(e.target.value)} />
         </Field>

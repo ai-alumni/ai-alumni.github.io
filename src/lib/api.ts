@@ -7,7 +7,7 @@ import { createClient, type Session } from '@supabase/supabase-js'
 import type {
   AdminLog, Board, ConsentChoice, ConsentRecord, Faculty, FacultyConsentStatus, FacultyConsentView, FacultyInput, CalendarEvent, Comment, DirectoryEntry, Group, GroupContents, GroupInvite, GroupMember, Invite,
   Member, MemberHistory, NotifyPrefs, Post, PostPhoto, Privacy, Report, RosterEntry, RosterPrefill, RosterPreview, RsvpStatus, PhoneCheck, PhoneSms, SignupDuplicate, SignupHint, Usage,
-  Degree, Enrollment, Officer, OfficerTerm, Program,
+  Degree, Enrollment, Officer, OfficerSection, OfficerTerm, Program,
 } from './types'
 import { koError } from './errors'
 import { plainText, searchPattern } from './richtext'
@@ -498,10 +498,10 @@ export const officers = {
     if (error) throw new Error(koError(error))
     return (data as { id: number } | null)?.id ?? null
   },
-  async create(row: { term_id: number; roster_id: number | null; member_id: string | null; name: string | null; position: string; sort_order: number }) {
+  async create(row: { term_id: number; roster_id: number | null; member_id: string | null; name: string | null; section: OfficerSection; position: string; sort_order: number }) {
     check(await sb.from('officers').insert(row))
   },
-  async update(id: number, row: { position: string; sort_order: number }) {
+  async update(id: number, row: { section: OfficerSection; position: string; sort_order: number }) {
     check(await sb.from('officers').update(row).eq('id', id))
   },
   async remove(id: number) {

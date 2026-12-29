@@ -19,6 +19,8 @@ create unique index if not exists officer_terms_one_current on public.officer_te
 
 alter table public.officers add column if not exists term_id bigint references public.officer_terms (id) on delete cascade;
 alter table public.officers add column if not exists name text check (char_length(trim(name)) between 1 and 40);
+alter table public.officers add column if not exists section text not null default '회장단'
+  check (section in ('회장단', '고문', '분과', '동호회', '기수 대표'));   -- src/lib/types.ts 의 OFFICER_SECTIONS 와 같아야 해요
 do $$ begin
   if to_regclass('public.officer_term') is not null then
     insert into public.officer_terms (cohort, label, is_current) select cohort, label, true from public.officer_term;
@@ -49,14 +51,14 @@ grant select, insert (cohort, label), update (cohort, label) on public.officer_t
 -- 모든 기의 회장단. visible 이 거짓인 줄(탈퇴, 숨김, 정지)은 관리자에게만 와요.
 drop function if exists public.officer_list();
 create function public.officer_list()
-returns table (id bigint, term_id bigint, "position" text, sort_order int, name text, cohort smallint, programs jsonb, photo_path text, member_id uuid, visible boolean)
+returns table (id bigint, term_id bigint, section text, "position" text, sort_order int, name text, cohort smallint, programs jsonb, photo_path text, member_id uuid, visible boolean)
 language sql stable security definer set search_path = public as $$
   with o as (
-    select o.id, o.term_id, o.position, o.sort_order, o.roster_id, coalesce(o.name, r.name) as typed_name, r.cohort as roster_cohort,
+    select o.id, o.term_id, o.section, o.position, o.sort_order, o.roster_id, coalesce(o.name, r.name) as typed_name, r.cohort as roster_cohort,
            coalesce(o.member_id, r.claimed_by) as mid, coalesce(r.preview_hidden, false) as hidden
       from public.officers o left join public.roster r on r.id = o.roster_id
   )
-  select o.id, o.term_id, o.position, o.sort_order, coalesce(m.name, o.typed_name), coalesce(m.cohort, o.roster_cohort),
+  select o.id, o.term_id, o.section, o.position, o.sort_order, coalesce(m.name, o.typed_name), coalesce(m.cohort, o.roster_cohort),
          coalesce((select jsonb_agg(jsonb_build_object('cohort', e.cohort, 'degree', e.degree) order by e.cohort, e.degree)
                      from public.enrollments e
                     where case when m.id is not null then e.member_id = m.id else e.roster_id = o.roster_id end), '[]'::jsonb),

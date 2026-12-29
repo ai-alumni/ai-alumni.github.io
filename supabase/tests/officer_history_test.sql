@@ -23,8 +23,10 @@ select public.start_officer_term(5::smallint, ' ');
 insert into public.officers (term_id, roster_id, position) select t.id, r.id, '회장' from public.officer_terms t, public.roster r where t.is_current and r.name = '오기회장';
 update public.officer_terms set label = '제3대' where cohort = 3;
 insert into public.officer_terms (cohort, label) values (2, '두 번째 임기');
-insert into public.officers (term_id, name, position) select id, '명단밖회장', '회장' from public.officer_terms where cohort = 3;
+insert into public.officers (term_id, name, position, section) select id, '명단밖회장', '회장', '고문' from public.officer_terms where cohort = 3;
 select pg_temp.expect_error($$insert into public.officers (term_id, name, roster_id, position) select t.id, '둘다', r.id, '감사' from public.officer_terms t, public.roster r where t.is_current and r.name = '오기회장'$$, '명단과 이름을 함께 넣기');
+select pg_temp.expect_error($$insert into public.officers (term_id, name, position, section) select id, '잘못', '감사', '없는구분' from public.officer_terms where is_current$$, '없는 구분');
+select pg_temp.check((select section from public.officer_list() where name = '명단밖회장') = '고문' and (select section from public.officer_list() where name = '사기회장') = '회장단', '구분은 적은 대로, 적지 않으면 회장단');
 select pg_temp.expect_error($$insert into public.officers (name, position) values ('기없음', '감사')$$, '기 없이 넣기');
 
 select pg_temp.as_user('00000000-0000-0000-0000-000000000171');
