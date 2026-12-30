@@ -4,7 +4,7 @@ import { fmtPrograms } from '../lib/format'
 import { COHORTS, OFFICER_SECTIONS, type Officer, type OfficerSection, type OfficerTerm } from '../lib/types'
 import { Avatar, Button, Card, Empty, ErrorText, Field, Input, Modal, Select, Spinner, Tag, useAsync } from '../components/ui'
 
-const POSITIONS = ['회장', '수석부회장', '부회장', '사무총장', '사무국장', '총무', '재무', '감사', '고문', '이사']
+const POSITIONS = ['회장', '수석부회장', '부회장', '사무총장', '사무국장', '운영이사', '재무이사', '총무', '재무', '감사', '고문', '이사']
 
 type Dialog = { kind: 'officer'; term: OfficerTerm; officer: Officer | null } | { kind: 'start' } | { kind: 'past' }
 
