@@ -25,8 +25,8 @@ export function EventEditor() {
   // 석사와 박사 기수가 다르면 두 기수 가운데 고를 수 있어요.
   const mine = useAsync(() => members.myCohorts(me.id), [me.id])
   const cohorts = [...new Set([...(mine.data ?? []), ...(cohort ? [cohort] : [])])].sort((a, b) => a - b)
-  // 전체 동문 일정은 관리자와 지금 회장단만 올려요. 규칙은 데이터베이스(0020)가 지켜요.
-  const officer = useAsync(() => me.role === 'admin' ? Promise.resolve(false) : officers.isCurrent(), [me.id, me.role])
+  // 전체 동문 일정은 관리자와 지금 회장단의 네 직책만 올려요. 규칙은 데이터베이스(0021)가 지켜요.
+  const officer = useAsync(() => me.role === 'admin' ? Promise.resolve(false) : officers.canPostAllEvents(), [me.id, me.role])
   const canAll = me.role === 'admin' || officer.data === true
   const [groupName, setGroupName] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -79,7 +79,7 @@ export function EventEditor() {
         </div>
         <Field label="장소"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
         {!groupId && (
-          <Field label="대상" hint={canAll ? undefined : '전체 동문 일정은 관리자와 현재 회장단만 올릴 수 있어요.'}>
+          <Field label="대상" hint={canAll ? undefined : '전체 동문 일정은 관리자와 총동문회장, 운영이사, 재무이사, 사무국장만 올릴 수 있어요.'}>
             <Select value={audience === 'all' ? 'all' : cohort ?? ''} onChange={(e) => {
               if (e.target.value === 'all') setAudience('all')
               else { setAudience('cohort'); setCohort(Number(e.target.value)) }

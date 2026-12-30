@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.10', date: '2026-12-30', changes: [
+    '전체 동문 일정은 관리자와 현재 총동문회장, 운영이사, 재무이사, 사무국장만 올릴 수 있게 바꿈',
+  ] },
   { version: '2.9', date: '2026-12-30', changes: [
     '현재 회장단도 일정을 올리거나 고칠 때 대상에서 전체 동문을 고를 수 있음',
   ] },
