@@ -62,7 +62,7 @@ export function CalendarPage() {
       <section className="min-w-0 flex-[1_1_360px]">
         <h2 className="font-display text-2xl mt-0 mb-4">다가오는 일정</h2>
         {upcoming.error ? <ErrorText error={upcoming.error} /> : upcoming.data ? <EventList items={upcoming.data} /> : <Spinner />}
-        {me.role !== 'admin' && <p className="text-xs text-muted mt-3">전체 일정은 관리자가, 기수 일정은 같은 기수 동문이, 소모임 일정은 모임장이 등록해요.</p>}
+        {me.role !== 'admin' && <p className="text-xs text-muted mt-3">전체 일정은 관리자와 현재 회장단이, 기수 일정은 같은 기수 동문이, 소모임 일정은 모임장이 등록해요.</p>}
       </section>
     </div>
   )

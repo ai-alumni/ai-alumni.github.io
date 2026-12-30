@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.9', date: '2026-12-30', changes: [
+    '현재 회장단도 일정을 올리거나 고칠 때 대상에서 전체 동문을 고를 수 있음',
+  ] },
   { version: '2.8', date: '2026-12-29', changes: [
     '홈 검색칸이 비어 있으면 버튼이 전체 보기로, 글자를 넣으면 찾기로 바뀜',
     '동문 찾기 맨 위에 전체 동문을 보는지 검색 결과를 보는지와 인원을 보여 줌',
