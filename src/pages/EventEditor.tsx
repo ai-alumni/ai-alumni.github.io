@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { events, groups, members } from '../lib/api'
+import { events, groups, members, officers } from '../lib/api'
 import { useMe } from '../lib/session'
 import { useUnsaved } from '../lib/useUnsaved'
 import { fromLocalInput, toLocalInput } from '../lib/format'
@@ -25,6 +25,9 @@ export function EventEditor() {
   // 석사와 박사 기수가 다르면 두 기수 가운데 고를 수 있어요.
   const mine = useAsync(() => members.myCohorts(me.id), [me.id])
   const cohorts = [...new Set([...(mine.data ?? []), ...(cohort ? [cohort] : [])])].sort((a, b) => a - b)
+  // 전체 동문 일정은 관리자와 지금 회장단만 올려요. 규칙은 데이터베이스(0020)가 지켜요.
+  const officer = useAsync(() => me.role === 'admin' ? Promise.resolve(false) : officers.isCurrent(), [me.id, me.role])
+  const canAll = me.role === 'admin' || officer.data === true
   const [groupName, setGroupName] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -76,12 +79,12 @@ export function EventEditor() {
         </div>
         <Field label="장소"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
         {!groupId && (
-          <Field label="대상" hint={me.role !== 'admin' ? '전체 대상 일정은 관리자만 등록할 수 있어요.' : undefined}>
+          <Field label="대상" hint={canAll ? undefined : '전체 동문 일정은 관리자와 현재 회장단만 올릴 수 있어요.'}>
             <Select value={audience === 'all' ? 'all' : cohort ?? ''} onChange={(e) => {
               if (e.target.value === 'all') setAudience('all')
               else { setAudience('cohort'); setCohort(Number(e.target.value)) }
             }}>
-              {me.role === 'admin' && <option value="all">전체 동문</option>}
+              {(canAll || audience === 'all') && <option value="all">전체 동문</option>}
               {cohorts.map((c) => <option key={c} value={c}>{mine.data?.includes(c) ? `우리 기수(${c}기)` : `${c}기`}</option>)}
             </Select>
           </Field>

@@ -470,6 +470,11 @@ export const faculty = {
 // 총동문회 회장단 (읽기: 승인된 회원, 쓰기: 관리자)
 // ---------------------------------------------------------------------
 export const officers = {
+  /** 내가 지금 회장단인지(전체 일정을 올릴 수 있는지). 0020 SQL 을 실행하기 전이면 거짓으로 봐요. */
+  async isCurrent(): Promise<boolean> {
+    const { data, error } = await sb.rpc('is_current_officer')
+    return !error && data === true
+  },
   async list(): Promise<Officer[]> {
     return check(await sb.rpc('officer_list')) as Officer[]
   },
