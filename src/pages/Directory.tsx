@@ -54,13 +54,10 @@ export function Directory() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {/* 휴대폰에서는 한 줄을 다 써요. 결과 글이 길어져도 옆의 탭이 자리를 옮기지 않아요 */}
-        <div className="w-full sm:w-auto min-w-0">
-          <h1 className="m-0 text-[23px] md:text-[30px]">동문 찾기</h1>
-          <p className="m-0 mt-1 text-[17px] text-ink-soft break-words" role="status">{summary} {!error && <b className="text-ink">{counting ? '찾는 중' : `${list.length + waiting.length}명`}</b>}</p>
-        </div>
-        <DirectoryTabs />
+      <DirectoryTabs />
+      <div>
+        <h1 className="m-0 text-[23px] md:text-[30px]">동문 찾기</h1>
+        <p className="m-0 mt-1 text-[17px] text-ink-soft break-words" role="status">{summary} {!error && <b className="text-ink">{counting ? '찾는 중' : `${list.length + waiting.length}명`}</b>}</p>
       </div>
 
       <form className="flex gap-2" role="search" onSubmit={(e) => { e.preventDefault(); setParam('q', q.trim(), false) }}>
