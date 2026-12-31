@@ -4,6 +4,9 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.12', date: '2026-12-31', changes: [
+    '동문, 교수진, 회장단, 고문 탭이 네 화면에서 늘 같은 자리에 보이게 맞춤',
+  ] },
   { version: '2.11', date: '2026-12-31', changes: [
     '회장단 탭을 기수별 조직도로 바꿈. 위에서 기수를 고르면 사진, 이름, 직책, 기수가 조직도로 보임',
     '고문을 따로 보는 탭을 더함',
