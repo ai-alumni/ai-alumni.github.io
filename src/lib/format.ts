@@ -1,4 +1,4 @@
-import { DEGREE_LABEL, type Degree, type Program } from './types'
+import { DEGREE_LABEL, type Degree, type Officer, type OfficerTerm, type Program } from './types'
 
 const tz = 'Asia/Seoul'
 
@@ -64,4 +64,14 @@ export function fmtPrograms(programs: Program[] | null | undefined, cohort: numb
 export function matchProgram(programs: Program[] | null | undefined, cohort: number | null, f: { cohort?: number; degree?: Degree }) {
   const list = programs?.length ? programs : cohort ? [{ cohort, degree: 'master' as Degree }] : []
   return list.some((p) => (!f.cohort || p.cohort === f.cohort) && (!f.degree || p.degree === f.degree))
+}
+
+/** 기수 대표의 직책은 "4기 총무"처럼 적혀 있어요. */
+export const repOf = (o: Officer) => /^(\d+)기\s*(.*)$/.exec(o.position)
+
+/** 석사 2기·박사 4기처럼 여러 기수면 그 자리를 맡은 기수만 보여요. */
+export function officerCohort(o: Officer, t: OfficerTerm) {
+  const cohort = o.section === '기수 대표' ? Number(repOf(o)?.[1]) || t.cohort : t.cohort
+  const own = o.programs.filter((p) => p.cohort === cohort)
+  return fmtPrograms(own.length ? own : o.programs, o.cohort)
 }

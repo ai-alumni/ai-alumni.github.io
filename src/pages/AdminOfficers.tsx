@@ -29,7 +29,7 @@ export function AdminOfficers() {
     <div className="flex flex-col gap-4">
       <ErrorText error={error} />
       <Card className="flex flex-wrap items-center gap-3">
-        <p className="m-0 flex-1 text-sm text-muted min-w-[240px]">승인된 동문이 <b>동문 찾기 → 회장단</b>에서 봐요. 이름과 사진은 명단과 프로필에서 저절로 와요. 직책은 본인에게 알리고 올려 주세요. 다음 기수로 넘어갈 때 <b>새 회장단 시작</b>을 누르면 지금 회장단은 지난 회장단으로 남아요.</p>
+        <p className="m-0 flex-1 text-sm text-muted min-w-[240px]">승인된 동문이 <b>동문 찾기 → 회장단</b>의 조직도와 <b>고문</b> 탭에서 봐요. 이름과 사진은 명단과 프로필에서 저절로 와요. 직책은 본인에게 알리고 올려 주세요. 다음 기수로 넘어갈 때 <b>새 회장단 시작</b>을 누르면 지금 회장단은 지난 회장단으로 남아요.</p>
         <Button variant="outline" onClick={() => setDialog({ kind: 'start' })}>새 회장단 시작</Button>
       </Card>
       {now && section(now)}
@@ -190,7 +190,7 @@ function OfficerForm({ initial, term, nextOrder, onClose, onSaved }:
             <Input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
-        <Field label="구분" hint="지난 회장단은 회장단만 먼저 보이고, 나머지는 펼쳐서 봐요.">
+        <Field label="구분" hint="고문은 고문 탭에, 나머지는 회장단 조직도의 제자리에 보여요. 기수 대표의 직책은 4기 총무처럼 기수부터 적어 주세요.">
           <Select value={section} onChange={(e) => setSection(e.target.value as OfficerSection)}>
             {OFFICER_SECTIONS.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>

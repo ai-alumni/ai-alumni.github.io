@@ -4,6 +4,10 @@
 export interface Release { version: string; /** 한국 날짜 YYYY-MM-DD */ date: string; changes: string[] }
 
 export const RELEASES: Release[] = [
+  { version: '2.11', date: '2026-12-31', changes: [
+    '회장단 탭을 기수별 조직도로 바꿈. 위에서 기수를 고르면 사진, 이름, 직책, 기수가 조직도로 보임',
+    '고문을 따로 보는 탭을 더함',
+  ] },
   { version: '2.10', date: '2026-12-30', changes: [
     '전체 동문 일정은 관리자와 현재 총동문회장, 운영이사, 재무이사, 사무국장만 올릴 수 있게 바꿈',
   ] },
