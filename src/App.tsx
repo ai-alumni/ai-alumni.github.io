@@ -30,6 +30,7 @@ import { Reconsent } from './pages/Reconsent'
 import { TERMS_VERSION } from './lib/legal'
 import { FacultyDetail, FacultyList } from './pages/Faculty'
 import { Officers } from './pages/Officers'
+import { Advisers } from './pages/Advisers'
 
 function NotConfigured() {
   return (
@@ -88,6 +89,7 @@ function Gate() {
         <Route path="faculty" element={<FacultyList />} />
         <Route path="faculty/:id" element={<FacultyDetail />} />
         <Route path="officers" element={<Officers />} />
+        <Route path="advisers" element={<Advisers />} />
         <Route path="me" element={<MyProfile />} />
         <Route path="board" element={<BoardPage />} />
         <Route path="posts/new" element={<PostEditor />} />
